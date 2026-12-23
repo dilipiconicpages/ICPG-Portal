@@ -1,0 +1,334 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../core/theme/app_theme.dart';
+import '../../../core/widgets/common_widgets.dart';
+import '../data/staff_repository.dart';
+import '../domain/staff_models.dart';
+
+final staffTicketsProvider = FutureProvider<List<TicketModel>>((ref) {
+  return ref.watch(staffRepositoryProvider).getTickets();
+});
+
+final staffTicketDetailProvider =
+    FutureProvider.family<TicketModel, int>((ref, id) {
+  return ref.watch(staffRepositoryProvider).getTicket(id);
+});
+
+class StaffTicketsListScreen extends ConsumerWidget {
+  const StaffTicketsListScreen({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final asyncTickets = ref.watch(staffTicketsProvider);
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Internal Tickets')),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: () => _openCreateDialog(context, ref),
+        icon: const Icon(Icons.add),
+        label: const Text('New Ticket'),
+      ),
+      body: RefreshIndicator(
+        onRefresh: () async => ref.invalidate(staffTicketsProvider),
+        child: asyncTickets.when(
+          loading: () => const LoadingView(),
+          error: (e, _) => ErrorStateView(
+            error: e,
+            onRetry: () => ref.invalidate(staffTicketsProvider),
+          ),
+          data: (tickets) {
+            if (tickets.isEmpty) {
+              return const EmptyStateView(
+                title: 'No tickets found',
+                subtitle: 'Tap "New Ticket" to raise an internal support ticket.',
+                icon: Icons.confirmation_number_outlined,
+              );
+            }
+            return ListView.separated(
+              padding: const EdgeInsets.all(16),
+              itemCount: tickets.length,
+              separatorBuilder: (_, _) => const SizedBox(height: 10),
+              itemBuilder: (context, idx) {
+                final t = tickets[idx];
+                return Card(
+                  child: ListTile(
+                    onTap: () => context.push('/staff/tickets/${t.id}'),
+                    title: Text(
+                      t.subject,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                    subtitle: Text(
+                      'Priority: ${t.priority}'
+                      '${t.createdAt != null ? ' • ${formatDisplayDate(t.createdAt)}' : ''}',
+                    ),
+                    trailing: StatusBadge(status: t.status),
+                  ),
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<void> _openCreateDialog(BuildContext context, WidgetRef ref) async {
+    final formKey = GlobalKey<FormState>();
+    final subjectCtrl = TextEditingController();
+    final descCtrl = TextEditingController();
+    String priority = 'medium';
+
+    final created = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('New Support Ticket'),
+        content: Form(
+          key: formKey,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextFormField(
+                  controller: subjectCtrl,
+                  decoration: const InputDecoration(labelText: 'Subject'),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Required' : null,
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: priority,
+                  decoration: const InputDecoration(labelText: 'Priority'),
+                  items: const [
+                    DropdownMenuItem(value: 'low', child: Text('Low')),
+                    DropdownMenuItem(value: 'medium', child: Text('Medium')),
+                    DropdownMenuItem(value: 'high', child: Text('High')),
+                    DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
+                  ],
+                  onChanged: (v) => priority = v ?? 'medium',
+                ),
+                const SizedBox(height: 10),
+                TextFormField(
+                  controller: descCtrl,
+                  maxLines: 3,
+                  decoration: const InputDecoration(labelText: 'Description'),
+                  validator: (v) =>
+                      (v == null || v.trim().isEmpty) ? 'Required' : null,
+                ),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+            onPressed: () async {
+              if (!formKey.currentState!.validate()) return;
+              try {
+                await ref.read(staffRepositoryProvider).createTicket(
+                      subject: subjectCtrl.text.trim(),
+                      description: descCtrl.text.trim(),
+                      priority: priority,
+                    );
+                if (ctx.mounted) Navigator.of(ctx).pop(true);
+              } catch (e) {
+                if (ctx.mounted) {
+                  showAppSnackBar(ctx, e.toString(), isError: true);
+                }
+              }
+            },
+            child: const Text('Submit'),
+          ),
+        ],
+      ),
+    );
+    if (created == true) ref.invalidate(staffTicketsProvider);
+  }
+}
+
+class StaffTicketDetailScreen extends ConsumerStatefulWidget {
+  const StaffTicketDetailScreen({super.key, required this.ticketId});
+
+  final int ticketId;
+
+  @override
+  ConsumerState<StaffTicketDetailScreen> createState() =>
+      _StaffTicketDetailScreenState();
+}
+
+class _StaffTicketDetailScreenState
+    extends ConsumerState<StaffTicketDetailScreen> {
+  final _replyCtrl = TextEditingController();
+  bool _sending = false;
+
+  @override
+  void dispose() {
+    _replyCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _sendReply() async {
+    final text = _replyCtrl.text.trim();
+    if (text.isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      await ref
+          .read(staffRepositoryProvider)
+          .replyTicket(widget.ticketId, text);
+      _replyCtrl.clear();
+      ref.invalidate(staffTicketDetailProvider(widget.ticketId));
+    } catch (e) {
+      if (mounted) showAppSnackBar(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final asyncTicket = ref.watch(staffTicketDetailProvider(widget.ticketId));
+
+    return Scaffold(
+      appBar: AppBar(title: const Text('Ticket Detail')),
+      body: asyncTicket.when(
+        loading: () => const LoadingView(),
+        error: (e, _) => ErrorStateView(
+          error: e,
+          onRetry: () =>
+              ref.invalidate(staffTicketDetailProvider(widget.ticketId)),
+        ),
+        data: (ticket) {
+          final isResolved = ticket.status.toLowerCase() == 'resolved' ||
+              ticket.status.toLowerCase() == 'closed';
+          return Column(
+            children: [
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(16),
+                  children: [
+                    Card(
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    ticket.subject,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w800),
+                                  ),
+                                ),
+                                StatusBadge(status: ticket.status),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            InfoRow(label: 'Priority', value: ticket.priority),
+                            InfoRow(
+                              label: 'Created',
+                              value: formatDisplayDateTime(ticket.createdAt),
+                            ),
+                            if (ticket.description != null) ...[
+                              const Divider(height: 20),
+                              Text(ticket.description!),
+                            ],
+                            if (!isResolved) ...[
+                              const SizedBox(height: 14),
+                              OutlinedButton.icon(
+                                onPressed: () async {
+                                  await ref
+                                      .read(staffRepositoryProvider)
+                                      .resolveTicket(widget.ticketId);
+                                  ref.invalidate(
+                                    staffTicketDetailProvider(widget.ticketId),
+                                  );
+                                  ref.invalidate(staffTicketsProvider);
+                                },
+                                icon: const Icon(Icons.check_circle_outline),
+                                label: const Text('Mark Resolved'),
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 18),
+                    const SectionHeader(title: 'Replies'),
+                    const SizedBox(height: 8),
+                    if (ticket.replies.isEmpty)
+                      const Text(
+                        'No replies yet.',
+                        style: TextStyle(color: AppColors.textMuted),
+                      )
+                    else
+                      ...ticket.replies.map(
+                        (r) => Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Card(
+                            child: ListTile(
+                              title: Text(
+                                r.authorName ?? 'Team',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 13,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${r.message}\n${formatDisplayDateTime(r.createdAt)}',
+                              ),
+                              isThreeLine: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: _replyCtrl,
+                          decoration: const InputDecoration(
+                            hintText: 'Write a reply...',
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      IconButton.filled(
+                        onPressed: _sending ? null : _sendReply,
+                        icon: _sending
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Icon(Icons.send),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+

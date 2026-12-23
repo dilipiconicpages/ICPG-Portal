@@ -1,0 +1,528 @@
+import 'package:dio/dio.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../core/network/api_client.dart';
+import '../../../core/network/api_endpoints.dart';
+import '../../../core/network/api_response.dart';
+import '../../../core/widgets/file_helpers.dart';
+import '../../staff/domain/staff_models.dart';
+import '../domain/admin_models.dart';
+
+final adminRepositoryProvider = Provider<AdminRepository>(
+  (ref) => AdminRepository(ref.watch(apiClientProvider)),
+);
+
+final adminLookupsProvider = FutureProvider<AdminLookups>((ref) {
+  return ref.watch(adminRepositoryProvider).getLookups();
+});
+
+class AdminRepository {
+  AdminRepository(this._apiClient);
+
+  final ApiClient _apiClient;
+
+  // Lookups & Dashboard
+  Future<AdminLookups> getLookups() async {
+    final data = await _apiClient.get(ApiEndpoints.adminLookups);
+    return AdminLookups.fromJson(asMap(data));
+  }
+
+  Future<StaffDashboardData> getDashboard() async {
+    final data = await _apiClient.get(ApiEndpoints.adminDashboard);
+    return StaffDashboardData.fromJson(asMap(data));
+  }
+
+  Future<Map<String, dynamic>> getDashboardBreakdown() async {
+    final data = await _apiClient.get(ApiEndpoints.adminDashboardBreakdown);
+    return asMap(data);
+  }
+
+  // Leads
+  Future<List<LeadModel>> getLeads({String? status}) async {
+    final data = await _apiClient.get(
+      ApiEndpoints.adminLeads,
+      queryParameters: {'status': ?status},
+    );
+    return extractMapList(
+      data,
+      keys: const ['leads', 'items', 'data'],
+    ).map(LeadModel.fromJson).toList();
+  }
+
+  Future<Map<String, dynamic>> getLeadStats() async {
+    final data = await _apiClient.get(ApiEndpoints.adminLeadsStats);
+    return asMap(data);
+  }
+
+  Future<LeadModel> getLead(int id) async {
+    final data = await _apiClient.get(ApiEndpoints.adminLead(id));
+    final map = asMap(data);
+    return LeadModel.fromJson(map['lead'] is Map ? asMap(map['lead']) : map);
+  }
+
+  Future<void> createLead({
+    required String name,
+    String? email,
+    String? phone,
+    String? company,
+    String? source,
+    double? estimatedValue,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminLeads,
+        data: {
+          'name': name,
+          if (email != null && email.isNotEmpty) 'email': email,
+          if (phone != null && phone.isNotEmpty) 'phone': phone,
+          if (company != null && company.isNotEmpty) 'company': company,
+          if (source != null && source.isNotEmpty) 'source': source,
+          'estimated_value': ?estimatedValue,
+        },
+      );
+
+  Future<void> updateLead(int id, Map<String, dynamic> payload) =>
+      _apiClient.put(ApiEndpoints.adminLead(id), data: payload);
+
+  Future<void> deleteLead(int id) =>
+      _apiClient.delete(ApiEndpoints.adminLead(id));
+
+  Future<void> updateLeadStatus(int id, String status) => _apiClient.patch(
+        ApiEndpoints.adminLeadStatus(id),
+        data: {'status': status},
+      );
+
+  Future<void> addLeadNote(int id, String note) => _apiClient.post(
+        ApiEndpoints.adminLeadNotes(id),
+        data: {'note': note, 'body': note},
+      );
+
+  Future<void> deleteLeadNote(int leadId, int noteId) =>
+      _apiClient.delete(ApiEndpoints.adminLeadNote(leadId, noteId));
+
+  Future<void> addLeadFollowup(
+    int id, {
+    required String title,
+    required String scheduledAt,
+    String? notes,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminLeadFollowups(id),
+        data: {
+          'title': title,
+          'scheduled_at': scheduledAt,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        },
+      );
+
+  Future<void> completeLeadFollowup(int leadId, int followupId) =>
+      _apiClient.post(ApiEndpoints.adminLeadFollowupComplete(leadId, followupId));
+
+  Future<void> convertLead(int id) =>
+      _apiClient.post(ApiEndpoints.adminLeadConvert(id));
+
+  // Customers
+  Future<List<CustomerModel>> getCustomers() async {
+    final data = await _apiClient.get(ApiEndpoints.adminCustomers);
+    return extractMapList(
+      data,
+      keys: const ['customers', 'items', 'data'],
+    ).map(CustomerModel.fromJson).toList();
+  }
+
+  Future<CustomerModel> getCustomer(int id) async {
+    final data = await _apiClient.get(ApiEndpoints.adminCustomer(id));
+    final map = asMap(data);
+    return CustomerModel.fromJson(
+      map['customer'] is Map ? asMap(map['customer']) : map,
+    );
+  }
+
+  Future<void> createCustomer({
+    required String name,
+    String? companyName,
+    String? email,
+    String? phone,
+    String? address,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminCustomers,
+        data: {
+          'name': name,
+          if (companyName != null && companyName.isNotEmpty)
+            'company_name': companyName,
+          if (email != null && email.isNotEmpty) 'email': email,
+          if (phone != null && phone.isNotEmpty) 'phone': phone,
+          if (address != null && address.isNotEmpty) 'address': address,
+        },
+      );
+
+  Future<void> updateCustomer(int id, Map<String, dynamic> payload) =>
+      _apiClient.put(ApiEndpoints.adminCustomer(id), data: payload);
+
+  Future<void> deleteCustomer(int id) =>
+      _apiClient.delete(ApiEndpoints.adminCustomer(id));
+
+  // Projects
+  Future<List<ProjectModel>> getProjects() async {
+    final data = await _apiClient.get(ApiEndpoints.adminProjects);
+    return extractMapList(
+      data,
+      keys: const ['projects', 'items', 'data'],
+    ).map(ProjectModel.fromJson).toList();
+  }
+
+  Future<ProjectModel> getProject(int id) async {
+    final data = await _apiClient.get(ApiEndpoints.adminProject(id));
+    final map = asMap(data);
+    return ProjectModel.fromJson(
+      map['project'] is Map ? asMap(map['project']) : map,
+    );
+  }
+
+  Future<void> createProject({
+    required String name,
+    int? customerId,
+    String? status,
+    String? description,
+    String? deadline,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminProjects,
+        data: {
+          'name': name,
+          'customer_id': ?customerId,
+          'status': ?status,
+          if (description != null && description.isNotEmpty)
+            'description': description,
+          if (deadline != null && deadline.isNotEmpty) 'deadline': deadline,
+        },
+      );
+
+  Future<void> updateProject(int id, Map<String, dynamic> payload) =>
+      _apiClient.put(ApiEndpoints.adminProject(id), data: payload);
+
+  Future<void> deleteProject(int id) =>
+      _apiClient.delete(ApiEndpoints.adminProject(id));
+
+  Future<List<TaskModel>> getProjectTasks(int projectId) async {
+    final data = await _apiClient.get(ApiEndpoints.adminProjectTasks(projectId));
+    return extractMapList(
+      data,
+      keys: const ['tasks', 'items', 'data'],
+    ).map(TaskModel.fromJson).toList();
+  }
+
+  Future<List<ProjectUpdateModel>> getProjectUpdates(int projectId) async {
+    final data = await _apiClient.get(ApiEndpoints.adminProjectUpdates(projectId));
+    return extractMapList(
+      data,
+      keys: const ['updates', 'items', 'data'],
+    ).map(ProjectUpdateModel.fromJson).toList();
+  }
+
+  Future<void> createProjectUpdate(
+    int projectId, {
+    required String title,
+    required String body,
+    int? progress,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminProjectUpdates(projectId),
+        data: {
+          'title': title,
+          'body': body,
+          'description': body,
+          'progress': ?progress,
+        },
+      );
+
+  Future<void> deleteProjectUpdate(int projectId, int updateId) =>
+      _apiClient.delete(ApiEndpoints.adminProjectUpdate(projectId, updateId));
+
+  // Tasks
+  Future<List<TaskModel>> getTasks({String? status}) async {
+    final data = await _apiClient.get(
+      ApiEndpoints.adminTasks,
+      queryParameters: {'status': ?status},
+    );
+    return extractMapList(
+      data,
+      keys: const ['tasks', 'items', 'data'],
+    ).map(TaskModel.fromJson).toList();
+  }
+
+  Future<Map<String, dynamic>> getTasksStats() async {
+    final data = await _apiClient.get(ApiEndpoints.adminTasksStats);
+    return asMap(data);
+  }
+
+  Future<TaskModel> getTask(int id) async {
+    final data = await _apiClient.get(ApiEndpoints.adminTask(id));
+    final map = asMap(data);
+    return TaskModel.fromJson(map['task'] is Map ? asMap(map['task']) : map);
+  }
+
+  Future<void> createTask({
+    required String title,
+    int? projectId,
+    int? assigneeId,
+    String priority = 'medium',
+    String? dueDate,
+    String? description,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminTasks,
+        data: {
+          'title': title,
+          'project_id': ?projectId,
+          'assigned_to': ?assigneeId,
+          'priority': priority,
+          if (dueDate != null && dueDate.isNotEmpty) 'due_date': dueDate,
+          if (description != null && description.isNotEmpty)
+            'description': description,
+        },
+      );
+
+  Future<void> updateTask(int id, Map<String, dynamic> payload) =>
+      _apiClient.put(ApiEndpoints.adminTask(id), data: payload);
+
+  Future<void> deleteTask(int id) =>
+      _apiClient.delete(ApiEndpoints.adminTask(id));
+
+  Future<void> updateTaskStatus(int id, String status) => _apiClient.patch(
+        ApiEndpoints.adminTaskStatus(id),
+        data: {'status': status},
+      );
+
+  Future<void> addTaskComment(int id, String comment) => _apiClient.post(
+        ApiEndpoints.adminTaskComments(id),
+        data: {'body': comment, 'comment': comment},
+      );
+
+  Future<void> createTaskSubtask(int taskId, String title) => _apiClient.post(
+        ApiEndpoints.adminTaskSubtasks(taskId),
+        data: {'title': title},
+      );
+
+  Future<void> toggleTaskSubtask(
+    int taskId,
+    int subtaskId,
+    bool isCompleted,
+  ) =>
+      _apiClient.patch(
+        ApiEndpoints.adminTaskSubtask(taskId, subtaskId),
+        data: {'is_completed': isCompleted, 'completed': isCompleted},
+      );
+
+  Future<void> deleteTaskSubtask(int taskId, int subtaskId) =>
+      _apiClient.delete(ApiEndpoints.adminTaskSubtask(taskId, subtaskId));
+
+  // Invoices
+  Future<List<InvoiceModel>> getInvoices() async {
+    final data = await _apiClient.get(ApiEndpoints.adminInvoices);
+    return extractMapList(
+      data,
+      keys: const ['invoices', 'items', 'data'],
+    ).map(InvoiceModel.fromJson).toList();
+  }
+
+  Future<InvoiceModel> getInvoice(int id) async {
+    final data = await _apiClient.get(ApiEndpoints.adminInvoice(id));
+    final map = asMap(data);
+    return InvoiceModel.fromJson(
+      map['invoice'] is Map ? asMap(map['invoice']) : map,
+    );
+  }
+
+  Future<void> createInvoice({
+    required int customerId,
+    required double total,
+    String? dueDate,
+    String? notes,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminInvoices,
+        data: {
+          'customer_id': customerId,
+          'total': total,
+          'total_amount': total,
+          if (dueDate != null && dueDate.isNotEmpty) 'due_date': dueDate,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        },
+      );
+
+  Future<void> deleteInvoice(int id) =>
+      _apiClient.delete(ApiEndpoints.adminInvoice(id));
+
+  Future<void> sendInvoice(int id) =>
+      _apiClient.post(ApiEndpoints.adminInvoiceSend(id));
+
+  Future<void> cancelInvoice(int id) =>
+      _apiClient.post(ApiEndpoints.adminInvoiceCancel(id));
+
+  Future<void> recordInvoicePayment(
+    int id, {
+    required double amount,
+    String method = 'bank_transfer',
+    String? reference,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminInvoicePayments(id),
+        data: {
+          'amount': amount,
+          'method': method,
+          'payment_method': method,
+          if (reference != null && reference.isNotEmpty) 'reference': reference,
+        },
+      );
+
+  // Expenses
+  Future<List<ExpenseModel>> getExpenses({bool pendingOnly = false}) async {
+    final data = await _apiClient.get(
+      pendingOnly ? ApiEndpoints.adminExpensesPending : ApiEndpoints.adminExpenses,
+    );
+    return extractMapList(
+      data,
+      keys: const ['expenses', 'items', 'data'],
+    ).map(ExpenseModel.fromJson).toList();
+  }
+
+  Future<Map<String, dynamic>> getExpensesStats() async {
+    final data = await _apiClient.get(ApiEndpoints.adminExpensesStats);
+    return asMap(data);
+  }
+
+  Future<void> createExpense({
+    required String title,
+    required double amount,
+    required String expenseDate,
+    int? categoryId,
+    String? description,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminExpenses,
+        data: {
+          'title': title,
+          'amount': amount,
+          'expense_date': expenseDate,
+          'category_id': ?categoryId,
+          if (description != null && description.isNotEmpty)
+            'description': description,
+        },
+      );
+
+  Future<void> decideExpense(
+    int id, {
+    required String decision,
+    String? notes,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminExpenseDecide(id),
+        data: {
+          'decision': decision,
+          'status': decision,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        },
+      );
+
+  Future<void> deleteExpense(int id) =>
+      _apiClient.delete(ApiEndpoints.adminExpense(id));
+
+  // Content Calendar
+  Future<List<ContentPostModel>> getContentPosts() async {
+    final data = await _apiClient.get(ApiEndpoints.adminContent);
+    return extractMapList(
+      data,
+      keys: const ['posts', 'content', 'items', 'data'],
+    ).map(ContentPostModel.fromJson).toList();
+  }
+
+  Future<Map<String, dynamic>> getContentStats() async {
+    final data = await _apiClient.get(ApiEndpoints.adminContentStats);
+    return asMap(data);
+  }
+
+  Future<List<ContentPostModel>> getContentCalendar() async {
+    final data = await _apiClient.get(ApiEndpoints.adminContentCalendar);
+    return extractMapList(
+      data,
+      keys: const ['posts', 'events', 'items', 'data'],
+    ).map(ContentPostModel.fromJson).toList();
+  }
+
+  Future<ContentPostModel> getContentPost(int id) async {
+    final data = await _apiClient.get(ApiEndpoints.adminContentPost(id));
+    final map = asMap(data);
+    return ContentPostModel.fromJson(
+      map['post'] is Map ? asMap(map['post']) : map,
+    );
+  }
+
+  Future<void> createContentPost({
+    required String title,
+    String? platform,
+    String? caption,
+    String? scheduledAt,
+    int? brandId,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminContent,
+        data: {
+          'title': title,
+          if (platform != null && platform.isNotEmpty) 'platform': platform,
+          if (caption != null && caption.isNotEmpty) 'caption': caption,
+          if (scheduledAt != null && scheduledAt.isNotEmpty)
+            'scheduled_at': scheduledAt,
+          'brand_id': ?brandId,
+        },
+      );
+
+  Future<void> deleteContentPost(int id) =>
+      _apiClient.delete(ApiEndpoints.adminContentPost(id));
+
+  Future<void> uploadContentMedia(int postId, PickedFileInfo file) async {
+    final form = FormData.fromMap({
+      'file': await file.toMultipartFile(),
+      'media': await file.toMultipartFile(),
+    });
+    await _apiClient.postMultipart(
+      ApiEndpoints.adminContentMedia(postId),
+      formData: form,
+    );
+  }
+
+  Future<void> deleteContentMedia(int mediaId) =>
+      _apiClient.delete(ApiEndpoints.adminContentMediaItem(mediaId));
+
+  Future<void> submitContentForReview(int id) =>
+      _apiClient.post(ApiEndpoints.adminContentSubmitReview(id));
+
+  Future<void> reviewContent(
+    int id, {
+    required String decision,
+    String? notes,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminContentReview(id),
+        data: {
+          'decision': decision,
+          'status': decision,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        },
+      );
+
+  Future<void> publishContent(int id) =>
+      _apiClient.post(ApiEndpoints.adminContentPublish(id));
+
+  Future<void> failContent(int id, {String? reason}) => _apiClient.post(
+        ApiEndpoints.adminContentFail(id),
+        data: {if (reason != null && reason.isNotEmpty) 'reason': reason},
+      );
+
+  Future<void> rescheduleContent(int id, String scheduledAt) =>
+      _apiClient.post(
+        ApiEndpoints.adminContentReschedule(id),
+        data: {'scheduled_at': scheduledAt},
+      );
+}
+
