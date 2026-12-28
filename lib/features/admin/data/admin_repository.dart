@@ -317,7 +317,10 @@ class AdminRepository {
 
   // Projects
   Future<List<ProjectModel>> getProjects() async {
-    final data = await _apiClient.get(ApiEndpoints.adminProjects);
+    final data = await _apiClient.get(
+      ApiEndpoints.adminProjects,
+      queryParameters: const {'per_page': 100},
+    );
     return extractMapList(
       data,
       keys: const ['projects', 'items', 'data'],
@@ -400,7 +403,11 @@ class AdminRepository {
   Future<List<TaskModel>> getTasks({String? status}) async {
     final data = await _apiClient.get(
       ApiEndpoints.adminTasks,
-      queryParameters: {'status': ?status},
+      queryParameters: {
+        'tab': 'all',
+        'per_page': 100,
+        'status': ?status,
+      },
     );
     return extractMapList(
       data,

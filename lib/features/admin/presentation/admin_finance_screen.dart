@@ -54,12 +54,35 @@ class AdminFinanceScreen extends ConsumerWidget {
   }
 }
 
-class _AdminInvoicesTab extends ConsumerWidget {
+class _AdminInvoicesTab extends ConsumerStatefulWidget {
   const _AdminInvoicesTab();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AdminInvoicesTab> createState() => _AdminInvoicesTabState();
+}
+
+class _AdminInvoicesTabState extends ConsumerState<_AdminInvoicesTab> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+  String _statusFilter = 'all';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final asyncInvoices = ref.watch(adminInvoicesProvider);
+    const statuses = [
+      ('all', 'All'),
+      ('draft', 'Draft'),
+      ('sent', 'Sent'),
+      ('partial', 'Partial'),
+      ('paid', 'Paid'),
+      ('overdue', 'Overdue'),
+    ];
 
     return Scaffold(
       floatingActionButton: FloatingActionButton.extended(
@@ -76,6 +99,21 @@ class _AdminInvoicesTab extends ConsumerWidget {
             onRetry: () => ref.invalidate(adminInvoicesProvider),
           ),
           data: (invoices) {
+            final filtered = invoices.where((inv) {
+              if (_statusFilter != 'all' &&
+                  inv.status.toLowerCase() != _statusFilter) {
+                return false;
+              }
+              if (_query.isNotEmpty) {
+                final q = _query.toLowerCase();
+                final matchNum = inv.invoiceNumber.toLowerCase().contains(q);
+                final matchClient =
+                    (inv.customerName ?? '').toLowerCase().contains(q);
+                if (!matchNum && !matchClient) return false;
+              }
+              return true;
+            }).toList();
+
             return Column(
               children: [
                 Padding(
@@ -95,30 +133,99 @@ class _AdminInvoicesTab extends ConsumerWidget {
                     ],
                   ),
                 ),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) => setState(() => _query = v.trim()),
+                    decoration: const InputDecoration(
+                      hintText: 'Search invoices by number or client...',
+                      prefixIcon: Icon(Icons.search, size: 18),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                  child: Row(
+                    children: statuses.map((s) {
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text(s.$2),
+                          selected: _statusFilter == s.$1,
+                          onSelected: (_) =>
+                              setState(() => _statusFilter = s.$1),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
                 Expanded(
-                  child: invoices.isEmpty
+                  child: filtered.isEmpty
                       ? const EmptyStateView(
-                          title: 'No invoices found',
+                          title: 'No matching invoices',
                           icon: Icons.request_quote_outlined,
                         )
                       : ListView.separated(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: invoices.length,
+                          padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                          itemCount: filtered.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, idx) {
-                final inv = invoices[idx];
+                final inv = filtered[idx];
                 return Card(
-                  child: ListTile(
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(16),
                     onTap: () => context.push('/admin/invoices/${inv.id}'),
-                    title: Text(
-                      inv.invoiceNumber,
-                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    child: Padding(
+                      padding: const EdgeInsets.all(14),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  inv.invoiceNumber,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  [
+                                    inv.customerName ?? 'Client',
+                                    if (inv.dueDate != null)
+                                      'Due ${formatDisplayDate(inv.dueDate)}',
+                                  ].join(' • '),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textMuted,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Text(
+                                formatCurrency(inv.totalAmount),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  fontSize: 14,
+                                  color: AppColors.textPrimary,
+                                ),
+                              ),
+                              const SizedBox(height: 6),
+                              StatusBadge(status: inv.status),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                    subtitle: Text(
-                      '${inv.customerName ?? 'Client'} • ${formatCurrency(inv.totalAmount)}'
-                      '${inv.dueDate != null ? ' • Due ${formatDisplayDate(inv.dueDate)}' : ''}',
-                    ),
-                    trailing: StatusBadge(status: inv.status),
                   ),
                 );
               },

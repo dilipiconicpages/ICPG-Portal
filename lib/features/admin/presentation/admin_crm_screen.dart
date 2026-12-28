@@ -239,12 +239,39 @@ class _AdminCrmScreenState extends ConsumerState<AdminCrmScreen>
   }
 }
 
-class _AdminLeadsTab extends ConsumerWidget {
+class _AdminLeadsTab extends ConsumerStatefulWidget {
   const _AdminLeadsTab();
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_AdminLeadsTab> createState() => _AdminLeadsTabState();
+}
+
+class _AdminLeadsTabState extends ConsumerState<_AdminLeadsTab> {
+  final _searchCtrl = TextEditingController();
+  String _query = '';
+  String _statusFilter = 'all';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final asyncLeads = ref.watch(adminLeadsProvider);
+    const statuses = [
+      ('all', 'All'),
+      ('new', 'New'),
+      ('contacted', 'Contacted'),
+      ('follow_up', 'Follow Up'),
+      ('interested', 'Interested'),
+      ('qualified', 'Qualified'),
+      ('converted', 'Converted'),
+      ('won', 'Won'),
+      ('lost', 'Lost'),
+    ];
+
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(adminLeadsProvider),
       child: asyncLeads.when(
@@ -254,6 +281,21 @@ class _AdminLeadsTab extends ConsumerWidget {
           onRetry: () => ref.invalidate(adminLeadsProvider),
         ),
         data: (leads) {
+          final filtered = leads.where((l) {
+            if (_statusFilter != 'all' &&
+                l.status.toLowerCase() != _statusFilter) {
+              return false;
+            }
+            if (_query.isNotEmpty) {
+              final q = _query.toLowerCase();
+              final matchName = l.name.toLowerCase().contains(q);
+              final matchCompany = (l.company ?? '').toLowerCase().contains(q);
+              final matchEmail = (l.email ?? '').toLowerCase().contains(q);
+              if (!matchName && !matchCompany && !matchEmail) return false;
+            }
+            return true;
+          }).toList();
+
           return Column(
             children: [
               SingleChildScrollView(
@@ -293,18 +335,47 @@ class _AdminLeadsTab extends ConsumerWidget {
                   ],
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
+                child: TextField(
+                  controller: _searchCtrl,
+                  onChanged: (v) => setState(() => _query = v.trim()),
+                  decoration: const InputDecoration(
+                    hintText: 'Search leads by name, company, email...',
+                    prefixIcon: Icon(Icons.search, size: 18),
+                    isDense: true,
+                  ),
+                ),
+              ),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 6),
+                child: Row(
+                  children: statuses.map((s) {
+                    return Padding(
+                      padding: const EdgeInsets.only(right: 8),
+                      child: ChoiceChip(
+                        label: Text(s.$2),
+                        selected: _statusFilter == s.$1,
+                        onSelected: (_) =>
+                            setState(() => _statusFilter = s.$1),
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ),
               Expanded(
-                child: leads.isEmpty
+                child: filtered.isEmpty
                     ? const EmptyStateView(
-                        title: 'No leads yet',
+                        title: 'No matching leads',
                         icon: Icons.leaderboard_outlined,
                       )
                     : ListView.separated(
                         padding: const EdgeInsets.all(16),
-                        itemCount: leads.length,
+                        itemCount: filtered.length,
                         separatorBuilder: (_, _) => const SizedBox(height: 10),
                         itemBuilder: (context, idx) {
-                          final lead = leads[idx];
+                          final lead = filtered[idx];
                           return Card(
                 child: ListTile(
                   onTap: () => context.push('/admin/leads/${lead.id}'),

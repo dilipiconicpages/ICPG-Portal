@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -66,12 +68,11 @@ class _AdminWhatsAppScreenState extends ConsumerState<AdminWhatsAppScreen>
         title: const Text('WhatsApp'),
         bottom: TabBar(
           controller: _tabController,
-          isScrollable: true,
           tabs: const [
             Tab(text: 'Inbox'),
             Tab(text: 'Campaigns'),
             Tab(text: 'Templates'),
-            Tab(text: 'Connection'),
+            Tab(text: 'Status'),
           ],
         ),
       ),
@@ -133,9 +134,19 @@ class _AdminWhatsAppScreenState extends ConsumerState<AdminWhatsAppScreen>
                             c['phone'] ??
                             'Chat #$id')
                         .toString();
-                    final lastMsg = (c['last_message'] ?? '').toString();
+                    final rawLast = c['last_message'];
+                    final lastMsg = rawLast is Map
+                        ? (rawLast['body'] ?? rawLast['text'] ?? '').toString()
+                        : (rawLast ?? '').toString();
                     final status = (c['status'] ?? 'open').toString();
                     final unread = (c['unread_count'] as num?)?.toInt() ?? 0;
+                    final initials = title
+                        .trim()
+                        .split(' ')
+                        .where((w) => w.isNotEmpty)
+                        .take(2)
+                        .map((w) => w[0].toUpperCase())
+                        .join();
 
                     return Card(
                       child: ListTile(
@@ -143,9 +154,13 @@ class _AdminWhatsAppScreenState extends ConsumerState<AdminWhatsAppScreen>
                           backgroundColor: AppColors.primary.withValues(
                             alpha: 0.12,
                           ),
-                          child: const Icon(
-                            Icons.chat_outlined,
-                            color: AppColors.primary,
+                          child: Text(
+                            initials.isEmpty ? 'W' : initials,
+                            style: const TextStyle(
+                              color: AppColors.primary,
+                              fontWeight: FontWeight.w700,
+                              fontSize: 13,
+                            ),
                           ),
                         ),
                         title: Text(
@@ -457,9 +472,19 @@ class AdminWaChatScreen extends ConsumerStatefulWidget {
 class _AdminWaChatScreenState extends ConsumerState<AdminWaChatScreen> {
   final _msgCtrl = TextEditingController();
   bool _sending = false;
+  Timer? _pollTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) ref.invalidate(_waThreadProvider(widget.conversationId));
+    });
+  }
 
   @override
   void dispose() {
+    _pollTimer?.cancel();
     _msgCtrl.dispose();
     super.dispose();
   }
@@ -486,7 +511,17 @@ class _AdminWaChatScreenState extends ConsumerState<AdminWaChatScreen> {
     final threadAsync = ref.watch(_waThreadProvider(widget.conversationId));
 
     return Scaffold(
-      appBar: AppBar(title: Text(widget.title)),
+      appBar: AppBar(
+        title: Text(widget.title),
+        actions: [
+          IconButton(
+            tooltip: 'Refresh',
+            icon: const Icon(Icons.refresh),
+            onPressed: () =>
+                ref.invalidate(_waThreadProvider(widget.conversationId)),
+          ),
+        ],
+      ),
       body: Column(
         children: [
           Expanded(
@@ -517,6 +552,27 @@ class _AdminWaChatScreenState extends ConsumerState<AdminWaChatScreen> {
                     final isOut = m['direction'] == 'out';
                     final body = (m['body'] ?? '').toString();
                     final status = (m['status'] ?? '').toString();
+                    final at = (m['at'] ?? '').toString();
+                    final timeStr =
+                        at.isNotEmpty ? formatDisplayDateTime(at) : '';
+                    final sLower = status.toLowerCase();
+                    IconData? tickIcon;
+                    Color tickColor = AppColors.textMuted;
+                    if (isOut) {
+                      if (sLower == 'queued') {
+                        tickIcon = Icons.schedule;
+                      } else if (sLower == 'sent') {
+                        tickIcon = Icons.done;
+                      } else if (sLower == 'delivered') {
+                        tickIcon = Icons.done_all;
+                      } else if (sLower == 'read') {
+                        tickIcon = Icons.done_all;
+                        tickColor = const Color(0xFF4F46E5);
+                      } else if (sLower == 'failed') {
+                        tickIcon = Icons.error_outline;
+                        tickColor = AppColors.danger;
+                      }
+                    }
                     return Align(
                       alignment:
                           isOut ? Alignment.centerRight : Alignment.centerLeft,
@@ -527,33 +583,60 @@ class _AdminWaChatScreenState extends ConsumerState<AdminWaChatScreen> {
                           vertical: 8,
                         ),
                         constraints: BoxConstraints(
-                          maxWidth: MediaQuery.of(context).size.width * 0.75,
+                          maxWidth: MediaQuery.of(context).size.width * 0.78,
                         ),
                         decoration: BoxDecoration(
                           color: isOut
-                              ? AppColors.primary
-                              : AppColors.surfaceMuted,
-                          borderRadius: BorderRadius.circular(14),
+                              ? const Color(0xFFE0E7FF)
+                              : Colors.white,
+                          border: Border.all(
+                            color: isOut
+                                ? const Color(0xFFC7D2FE)
+                                : AppColors.border,
+                          ),
+                          borderRadius: BorderRadius.only(
+                            topLeft: const Radius.circular(14),
+                            topRight: const Radius.circular(14),
+                            bottomLeft: Radius.circular(isOut ? 14 : 4),
+                            bottomRight: Radius.circular(isOut ? 4 : 14),
+                          ),
                         ),
                         child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.end,
+                          crossAxisAlignment: isOut
+                              ? CrossAxisAlignment.end
+                              : CrossAxisAlignment.start,
                           children: [
                             Text(
                               body,
-                              style: TextStyle(
-                                color: isOut
-                                    ? Colors.white
-                                    : AppColors.textPrimary,
+                              style: const TextStyle(
+                                color: AppColors.textPrimary,
                               ),
                             ),
-                            if (status.isNotEmpty && isOut)
-                              Text(
-                                status,
-                                style: const TextStyle(
-                                  fontSize: 10,
-                                  color: Colors.white70,
-                                ),
+                            if (timeStr.isNotEmpty || tickIcon != null) ...[
+                              const SizedBox(height: 3),
+                              Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (timeStr.isNotEmpty)
+                                    Text(
+                                      timeStr,
+                                      style: const TextStyle(
+                                        fontSize: 10,
+                                        color: AppColors.textMuted,
+                                      ),
+                                    ),
+                                  if (tickIcon != null) ...[
+                                    if (timeStr.isNotEmpty)
+                                      const SizedBox(width: 4),
+                                    Icon(
+                                      tickIcon,
+                                      size: 14,
+                                      color: tickColor,
+                                    ),
+                                  ],
+                                ],
                               ),
+                            ],
                           ],
                         ),
                       ),
@@ -579,6 +662,10 @@ class _AdminWaChatScreenState extends ConsumerState<AdminWaChatScreen> {
                   ),
                   const SizedBox(width: 8),
                   IconButton.filled(
+                    style: IconButton.styleFrom(
+                      backgroundColor: AppColors.primaryDark,
+                      foregroundColor: Colors.white,
+                    ),
                     onPressed: _sending ? null : _send,
                     icon: const Icon(Icons.send),
                   ),

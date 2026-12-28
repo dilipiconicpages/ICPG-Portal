@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/env.dart';
+import '../../../core/services/app_update_service.dart';
 import '../../../core/network/api_response.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
@@ -283,6 +284,20 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   title: const Text('Notifications'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => context.push('/notifications'),
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  leading: const Icon(Icons.system_update_outlined),
+                  title: const Text('Check for Updates'),
+                  subtitle: FutureBuilder<String>(
+                    future: AppUpdateService.getCurrentVersionLabel(),
+                    builder: (_, snap) => Text(
+                      snap.data ?? 'Tap to check for new APK',
+                      style: const TextStyle(fontSize: 12),
+                    ),
+                  ),
+                  trailing: const Icon(Icons.chevron_right),
+                  onTap: () => AppUpdateService.checkForUpdates(context),
                 ),
               ],
             ),

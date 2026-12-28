@@ -97,7 +97,7 @@ class _StaffShellScreenState extends ConsumerState<StaffShellScreen> {
               user != null &&
               (user.isManager || user.isAdmin))
           ? FloatingActionButton.extended(
-              onPressed: () => _showNewProjectSheet(context, ref),
+              onPressed: () => showNewProjectSheet(context, ref),
               icon: const Icon(Icons.add),
               label: const Text('New Project'),
             )
@@ -697,7 +697,7 @@ class _StaffShellScreenState extends ConsumerState<StaffShellScreen> {
     );
   }
 
-  Future<void> _showNewProjectSheet(BuildContext context, WidgetRef ref) async {
+  Future<void> showNewProjectSheet(BuildContext context, WidgetRef ref) async {
     final nameCtrl = TextEditingController();
     final clientCtrl = TextEditingController();
     final descCtrl = TextEditingController();
