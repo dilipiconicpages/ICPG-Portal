@@ -6,7 +6,9 @@ import '../../notifications/presentation/notifications_screen.dart';
 import 'admin_crm_screen.dart';
 import 'admin_dashboard_screen.dart';
 import 'admin_finance_screen.dart';
+import 'admin_marketing_screen.dart';
 import 'admin_operations_screen.dart';
+import 'admin_whatsapp_screen.dart';
 
 class AdminShellScreen extends ConsumerStatefulWidget {
   const AdminShellScreen({super.key});
@@ -37,9 +39,27 @@ class _AdminShellScreenState extends ConsumerState<AdminShellScreen> {
     return Scaffold(
       appBar: AppBar(
         title: Text(_titles[_selectedIndex]),
-        actions: const [
-          NotificationBellButton(),
-          ProfileAvatarButton(),
+        actions: [
+          IconButton(
+            tooltip: 'WhatsApp',
+            icon: const Icon(Icons.chat_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AdminWhatsAppScreen(),
+              ),
+            ),
+          ),
+          IconButton(
+            tooltip: 'Email Marketing',
+            icon: const Icon(Icons.mark_email_read_outlined),
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const AdminMarketingScreen(),
+              ),
+            ),
+          ),
+          const NotificationBellButton(),
+          const ProfileAvatarButton(),
         ],
       ),
       body: IndexedStack(

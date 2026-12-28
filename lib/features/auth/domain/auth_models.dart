@@ -78,6 +78,18 @@ class UserModel {
   bool get isStaff => role == 'staff';
   bool get isClient => role == 'client';
 
+  bool get isMarketingDepartment =>
+      (department ?? '').toLowerCase().contains('marketing');
+  bool get isDevelopmentDepartment =>
+      (department ?? '').toLowerCase().contains('develop');
+  bool get isSalesDepartment =>
+      (department ?? '').toLowerCase().contains('sales');
+  bool get canAccessMarketing => isAdmin || isMarketingDepartment;
+  bool get canAccessSales =>
+      isAdmin || isSalesDepartment || (isSales && !isDevelopmentDepartment);
+  bool get isMarketingManagerOrAdmin =>
+      isAdmin || (isMarketingDepartment && isManager);
+
   bool can(String permission) {
     if (isAdmin) return true;
     return permissions.contains('*') || permissions.contains(permission);

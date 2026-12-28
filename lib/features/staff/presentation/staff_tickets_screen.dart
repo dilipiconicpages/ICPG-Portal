@@ -39,19 +39,135 @@ class StaffTicketsListScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(staffTicketsProvider),
           ),
           data: (tickets) {
-            if (tickets.isEmpty) {
-              return const EmptyStateView(
-                title: 'No tickets found',
-                subtitle: 'Tap "New Ticket" to raise an internal support ticket.',
-                icon: Icons.confirmation_number_outlined,
-              );
-            }
+            final openCount = tickets
+                .where(
+                  (t) =>
+                      t.status.toLowerCase() == 'open' ||
+                      t.status.toLowerCase() == 'pending',
+                )
+                .length;
+            final reviewCount = tickets
+                .where(
+                  (t) =>
+                      t.status.toLowerCase() == 'in_review' ||
+                      t.status.toLowerCase() == 'in_progress',
+                )
+                .length;
+            final resolvedCount = tickets
+                .where(
+                  (t) =>
+                      t.status.toLowerCase() == 'resolved' ||
+                      t.status.toLowerCase() == 'closed',
+                )
+                .length;
+
             return ListView.separated(
               padding: const EdgeInsets.all(16),
-              itemCount: tickets.length,
+              itemCount: tickets.isEmpty ? 2 : tickets.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, idx) {
-                final t = tickets[idx];
+                if (idx == 0) {
+                  return Column(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: AppColors.primary.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: AppColors.primary.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: const BoxDecoration(
+                                color: AppColors.primary,
+                                shape: BoxShape.circle,
+                              ),
+                              child: const Icon(
+                                Icons.verified_user_outlined,
+                                color: Colors.white,
+                                size: 18,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    '100% confidential, manager bypassed',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    'Tickets go directly to Company Administration. Your manager cannot view, track, or intercept them.',
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .bodySmall
+                                        ?.copyWith(
+                                          color: AppColors.textSecondary,
+                                        ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        childAspectRatio: 1.65,
+                        children: [
+                          KpiCard(
+                            label: 'MY TICKETS',
+                            value: '${tickets.length}',
+                          ),
+                          KpiCard(
+                            label: 'OPEN & PENDING',
+                            value: '$openCount',
+                            accentColor: AppColors.warning,
+                            valueColor: AppColors.warning,
+                          ),
+                          KpiCard(
+                            label: 'UNDER REVIEW',
+                            value: '$reviewCount',
+                            accentColor: AppColors.primary,
+                            valueColor: AppColors.primary,
+                          ),
+                          KpiCard(
+                            label: 'RESOLVED',
+                            value: '$resolvedCount',
+                            accentColor: AppColors.success,
+                            valueColor: AppColors.success,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                  );
+                }
+                if (tickets.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.only(top: 24),
+                    child: EmptyStateView(
+                      title: 'No tickets found',
+                      subtitle: 'You have not raised any tickets yet.',
+                      icon: Icons.verified_user_outlined,
+                    ),
+                  );
+                }
+                final t = tickets[idx - 1];
                 return Card(
                   child: ListTile(
                     onTap: () => context.push('/staff/tickets/${t.id}'),

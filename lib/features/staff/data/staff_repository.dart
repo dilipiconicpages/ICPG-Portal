@@ -174,7 +174,14 @@ class StaffRepository {
     final data = await _apiClient.get(ApiEndpoints.staffLeavesApprovals);
     return extractMapList(
       data,
-      keys: const ['approvals', 'leaves', 'items', 'data'],
+      keys: const [
+        'approvals',
+        'leaves',
+        'requests',
+        'leave_requests',
+        'items',
+        'data',
+      ],
     ).map(LeaveModel.fromJson).toList();
   }
 
@@ -199,6 +206,7 @@ class StaffRepository {
     required String title,
     required double amount,
     required String expenseDate,
+    int? categoryId,
     String? description,
     PickedFileInfo? receipt,
   }) async {
@@ -206,6 +214,7 @@ class StaffRepository {
       final form = FormData.fromMap({
         'title': title,
         'amount': amount,
+        'category_id': ?categoryId,
         'expense_date': expenseDate,
         if (description != null && description.isNotEmpty)
           'description': description,
@@ -218,6 +227,7 @@ class StaffRepository {
         data: {
           'title': title,
           'amount': amount,
+          'category_id': ?categoryId,
           'expense_date': expenseDate,
           if (description != null && description.isNotEmpty)
             'description': description,
@@ -281,6 +291,7 @@ class StaffRepository {
       queryParameters: {
         'status': ?status,
         'view': ?view,
+        'per_page': 100,
       },
     );
     return extractMapList(
@@ -300,6 +311,22 @@ class StaffRepository {
     return TaskModel.fromJson(map['task'] is Map ? asMap(map['task']) : map);
   }
 
+  Future<void> updateTask(int id, Map<String, dynamic> data) =>
+      _apiClient.put('${ApiEndpoints.staffTasks}/$id', data: data);
+
+  Future<List<TeamMemberModel>> getTaskDelegates() async {
+    final res = await _apiClient.get(ApiEndpoints.staffTaskDelegates);
+    return extractMapList(
+      res,
+      keys: const ['delegates', 'team', 'members', 'staff', 'users', 'items', 'data'],
+    ).map(TeamMemberModel.fromJson).toList();
+  }
+
+  Future<void> delegateTask(int id, int assigneeId) => _apiClient.post(
+        ApiEndpoints.staffTaskDelegate(id),
+        data: {'assigned_to': assigneeId, 'assignee_id': assigneeId},
+      );
+
   Future<void> updateTaskStatus(int id, String status) => _apiClient.patch(
         ApiEndpoints.staffTaskStatus(id),
         data: {'status': status},
@@ -309,6 +336,15 @@ class StaffRepository {
         ApiEndpoints.staffTaskComments(id),
         data: {'body': comment, 'comment': comment},
       );
+
+  Future<void> updateTaskComment(int taskId, int commentId, String comment) =>
+      _apiClient.put(
+        ApiEndpoints.staffTaskComment(taskId, commentId),
+        data: {'body': comment, 'comment': comment},
+      );
+
+  Future<void> deleteTaskComment(int taskId, int commentId) =>
+      _apiClient.delete(ApiEndpoints.staffTaskComment(taskId, commentId));
 
   Future<void> createTaskSubtask(int taskId, String title) => _apiClient.post(
         ApiEndpoints.staffTaskSubtasks(taskId),

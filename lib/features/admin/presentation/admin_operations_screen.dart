@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../staff/domain/staff_models.dart';
 import '../data/admin_repository.dart';
+import 'admin_task_pool_screen.dart';
 
 final adminProjectsProvider = FutureProvider<List<ProjectModel>>((ref) {
   return ref.watch(adminRepositoryProvider).getProjects();
@@ -339,15 +340,33 @@ class _AdminTasksTab extends ConsumerWidget {
           onRetry: () => ref.invalidate(adminTasksProvider),
         ),
         data: (tasks) {
-          if (tasks.isEmpty) {
-            return const EmptyStateView(
-              title: 'No tasks yet',
-              icon: Icons.task_alt_outlined,
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: tasks.length,
+          return Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Row(
+                  children: [
+                    ActionChip(
+                      avatar: const Icon(Icons.workspaces_outlined, size: 16),
+                      label: const Text('Task Pool & Team'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminTaskPoolScreen(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: tasks.isEmpty
+                    ? const EmptyStateView(
+                        title: 'No tasks yet',
+                        icon: Icons.task_alt_outlined,
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: tasks.length,
             separatorBuilder: (_, _) => const SizedBox(height: 10),
             itemBuilder: (context, idx) {
               final t = tasks[idx];
@@ -365,6 +384,9 @@ class _AdminTasksTab extends ConsumerWidget {
                 ),
               );
             },
+          ),
+              ),
+            ],
           );
         },
       ),

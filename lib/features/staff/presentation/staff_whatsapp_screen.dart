@@ -18,11 +18,27 @@ final staffWhatsappThreadProvider =
   return ref.watch(staffRepositoryProvider).getWhatsappConversation(id);
 });
 
-class StaffWhatsappListScreen extends ConsumerWidget {
+class StaffWhatsappListScreen extends ConsumerStatefulWidget {
   const StaffWhatsappListScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StaffWhatsappListScreen> createState() =>
+      _StaffWhatsappListScreenState();
+}
+
+class _StaffWhatsappListScreenState
+    extends ConsumerState<StaffWhatsappListScreen> {
+  final _searchCtrl = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final asyncConvos = ref.watch(staffWhatsappConversationsProvider);
 
     return Scaffold(
@@ -43,12 +59,48 @@ class StaffWhatsappListScreen extends ConsumerWidget {
                 icon: Icons.chat_bubble_outline,
               );
             }
-            return ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: convos.length,
-              separatorBuilder: (_, _) => const SizedBox(height: 10),
-              itemBuilder: (context, idx) {
-                final c = convos[idx];
+            final filtered = _searchQuery.isEmpty
+                ? convos
+                : convos.where((c) {
+                    final q = _searchQuery.toLowerCase();
+                    return c.contactName.toLowerCase().contains(q) ||
+                        (c.contactPhone ?? '').toLowerCase().contains(q) ||
+                        (c.lastMessage ?? '').toLowerCase().contains(q);
+                  }).toList();
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                    decoration: InputDecoration(
+                      hintText: 'Search contact or message...',
+                      prefixIcon: const Icon(Icons.search, size: 18),
+                      suffixIcon: _searchQuery.isNotEmpty
+                          ? IconButton(
+                              icon: const Icon(Icons.clear, size: 16),
+                              onPressed: () {
+                                _searchCtrl.clear();
+                                setState(() => _searchQuery = '');
+                              },
+                            )
+                          : null,
+                      isDense: true,
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 10,
+                      ),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                    itemCount: filtered.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, idx) {
+                      final c = filtered[idx];
                 return Card(
                   child: ListTile(
                     onTap: () => context.push('/staff/whatsapp/${c.id}'),
@@ -87,6 +139,9 @@ class StaffWhatsappListScreen extends ConsumerWidget {
                   ),
                 );
               },
+                  ),
+                ),
+              ],
             );
           },
         ),

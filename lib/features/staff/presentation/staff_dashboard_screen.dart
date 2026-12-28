@@ -10,6 +10,7 @@ import '../../../core/widgets/common_widgets.dart';
 import '../../auth/presentation/auth_provider.dart';
 import '../data/staff_repository.dart';
 import '../domain/staff_models.dart';
+import 'staff_tasks_screen.dart';
 
 final staffDashboardProvider = FutureProvider<StaffDashboardData>((ref) {
   return ref.watch(staffRepositoryProvider).getDashboard();
@@ -90,55 +91,91 @@ class _StaffDashboardScreenState extends ConsumerState<StaffDashboardScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            '${_greetingForNow()},',
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: AppColors.textSecondary,
-                  fontWeight: FontWeight.w500,
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: AppColors.heroGradient,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.22),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
                 ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            user?.name ?? 'Team',
-            style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.w800,
+              ],
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      '${_greetingForNow()},',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.82),
+                            fontWeight: FontWeight.w500,
+                          ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 4,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.16),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        _titleCase(user?.designation ?? 'Staff Workspace'),
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w600,
+                            ),
+                      ),
+                    ),
+                  ],
                 ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            _titleCase(user?.designation ?? 'Staff Workspace'),
-            style: Theme.of(context)
-                .textTheme
-                .bodySmall
-                ?.copyWith(color: AppColors.textMuted),
-          ),
-          const SizedBox(height: 6),
-          StreamBuilder<DateTime>(
-            stream: Stream<DateTime>.periodic(
-              const Duration(seconds: 30),
-              (_) => DateTime.now(),
-            ).asBroadcastStream(),
-            initialData: DateTime.now(),
-            builder: (context, snapshot) {
-              final now = snapshot.data ?? DateTime.now();
-              return Row(
-                children: [
-                  const Icon(
-                    Icons.schedule,
-                    size: 14,
-                    color: AppColors.textSecondary,
-                  ),
-                  const SizedBox(width: 5),
-                  Text(
-                    DateFormat('EEEE, dd MMM yyyy • hh:mm a').format(now),
-                    style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                          color: AppColors.textSecondary,
-                          fontWeight: FontWeight.w600,
+                const SizedBox(height: 4),
+                Text(
+                  user?.name ?? 'Team',
+                  style: Theme.of(context).textTheme.headlineSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -0.3,
+                      ),
+                ),
+                const SizedBox(height: 10),
+                StreamBuilder<DateTime>(
+                  stream: Stream<DateTime>.periodic(
+                    const Duration(seconds: 30),
+                    (_) => DateTime.now(),
+                  ).asBroadcastStream(),
+                  initialData: DateTime.now(),
+                  builder: (context, snapshot) {
+                    final now = snapshot.data ?? DateTime.now();
+                    return Row(
+                      children: [
+                        Icon(
+                          Icons.schedule,
+                          size: 14,
+                          color: Colors.white.withValues(alpha: 0.8),
                         ),
-                  ),
-                ],
-              );
-            },
+                        const SizedBox(width: 6),
+                        Text(
+                          DateFormat('EEEE, dd MMM yyyy • hh:mm a').format(now),
+                          style:
+                              Theme.of(context).textTheme.labelMedium?.copyWith(
+                                    color: Colors.white.withValues(alpha: 0.85),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 16),
           asyncAtt.when(
@@ -180,20 +217,29 @@ class _StaffDashboardScreenState extends ConsumerState<StaffDashboardScreen> {
                   label: 'Team Roster',
                   onTap: () => context.push('/staff/team'),
                 ),
-              if (user != null &&
-                  (user.canAny(['leads.view', 'followups.view']) ||
-                      user.isSales))
+              if (user != null && user.canAccessSales)
                 _QuickActionChip(
                   icon: Icons.trending_up,
                   label: 'Sales',
                   onTap: () => context.push('/staff/sales'),
                 ),
-              if (user != null && (user.can('whatsapp.view') || user.isSales))
+              if (user != null && user.canAccessMarketing) ...[
+                _QuickActionChip(
+                  icon: Icons.calendar_month_outlined,
+                  label: 'Content',
+                  onTap: () => context.push('/staff/content'),
+                ),
                 _QuickActionChip(
                   icon: Icons.chat_outlined,
                   label: 'WhatsApp',
                   onTap: () => context.push('/staff/whatsapp'),
                 ),
+                _QuickActionChip(
+                  icon: Icons.campaign_outlined,
+                  label: 'Marketing',
+                  onTap: () => context.push('/staff/marketing'),
+                ),
+              ],
             ],
           ),
           const SizedBox(height: 20),
@@ -206,7 +252,65 @@ class _StaffDashboardScreenState extends ConsumerState<StaffDashboardScreen> {
             data: (dash) => Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (dash.kpis.isNotEmpty) ...[
+                if (user != null && !user.isAdmin) ...[
+                  const SectionHeader(title: 'My Tasks'),
+                  const SizedBox(height: 10),
+                  ref.watch(staffTasksStatsProvider).maybeWhen(
+                        data: (stats) {
+                          final total =
+                              (stats['total'] ?? stats['my_open'] ?? 0)
+                                  .toString();
+                          final active =
+                              (stats['in_progress'] ?? stats['open'] ?? 0)
+                                  .toString();
+                          final completed =
+                              (stats['completed'] ?? 0).toString();
+                          final overdue = (stats['overdue'] ?? 0).toString();
+                          return GridView.count(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            crossAxisCount: 2,
+                            crossAxisSpacing: 12,
+                            mainAxisSpacing: 12,
+                            childAspectRatio: 1.45,
+                            children: [
+                              KpiCard(
+                                label: 'TOTAL',
+                                value: total,
+                                icon: Icons.task_alt_outlined,
+                                accentColor: AppColors.primary,
+                                valueColor: AppColors.primary,
+                              ),
+                              KpiCard(
+                                label: 'ACTIVE',
+                                value: active,
+                                icon: Icons.pending_actions_outlined,
+                                accentColor: AppColors.warning,
+                                valueColor: AppColors.warning,
+                              ),
+                              KpiCard(
+                                label: 'COMPLETED',
+                                value: completed,
+                                icon: Icons.check_circle_outline,
+                                accentColor: AppColors.success,
+                                valueColor: AppColors.success,
+                              ),
+                              KpiCard(
+                                label: 'OVERDUE',
+                                value: overdue,
+                                icon: Icons.warning_amber_outlined,
+                                accentColor: AppColors.danger,
+                                valueColor: AppColors.danger,
+                              ),
+                            ],
+                          );
+                        },
+                        orElse: () => const SizedBox.shrink(),
+                      ),
+                ],
+                if (dash.kpis.isNotEmpty &&
+                    !(user?.isDevelopmentDepartment ?? false)) ...[
+                  const SizedBox(height: 20),
                   const SectionHeader(title: 'Overview'),
                   const SizedBox(height: 10),
                   GridView.builder(

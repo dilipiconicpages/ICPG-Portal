@@ -3,7 +3,7 @@ class Env {
 
   static const String host = String.fromEnvironment(
     'API_HOST',
-    defaultValue: 'https://api2.iconicpages.com',
+    defaultValue: 'https://demoapi.iconicpages.com',
   );
 
   static const String apiBaseUrl = '$host/api/v1';

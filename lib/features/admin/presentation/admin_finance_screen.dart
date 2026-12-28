@@ -9,6 +9,7 @@ import '../../../core/widgets/common_widgets.dart';
 import '../../../core/widgets/file_helpers.dart';
 import '../../staff/domain/staff_models.dart';
 import '../data/admin_repository.dart';
+import 'admin_recurring_invoices_screen.dart';
 import '../domain/admin_models.dart';
 
 final adminInvoicesProvider = FutureProvider<List<InvoiceModel>>((ref) {
@@ -75,15 +76,34 @@ class _AdminInvoicesTab extends ConsumerWidget {
             onRetry: () => ref.invalidate(adminInvoicesProvider),
           ),
           data: (invoices) {
-            if (invoices.isEmpty) {
-              return const EmptyStateView(
-                title: 'No invoices found',
-                icon: Icons.request_quote_outlined,
-              );
-            }
-            return ListView.separated(
-              padding: const EdgeInsets.all(16),
-              itemCount: invoices.length,
+            return Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                  child: Row(
+                    children: [
+                      ActionChip(
+                        avatar: const Icon(Icons.repeat_outlined, size: 16),
+                        label: const Text('Recurring Invoices'),
+                        onPressed: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) =>
+                                const AdminRecurringInvoicesScreen(),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Expanded(
+                  child: invoices.isEmpty
+                      ? const EmptyStateView(
+                          title: 'No invoices found',
+                          icon: Icons.request_quote_outlined,
+                        )
+                      : ListView.separated(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: invoices.length,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, idx) {
                 final inv = invoices[idx];
@@ -102,6 +122,9 @@ class _AdminInvoicesTab extends ConsumerWidget {
                   ),
                 );
               },
+            ),
+                ),
+              ],
             );
           },
         ),
@@ -343,6 +366,12 @@ class AdminInvoiceDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Invoice Detail'),
         actions: [
+          IconButton(
+            tooltip: 'Send on WhatsApp',
+            icon: const Icon(Icons.chat_outlined),
+            onPressed: () =>
+                showSendInvoiceWhatsappSheet(context, ref, invoiceId),
+          ),
           IconButton(
             tooltip: 'Share PDF',
             icon: const Icon(Icons.picture_as_pdf_outlined),

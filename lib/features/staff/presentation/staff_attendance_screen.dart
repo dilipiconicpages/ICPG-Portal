@@ -185,15 +185,31 @@ class _StaffAttendanceScreenState extends ConsumerState<StaffAttendanceScreen> {
                         ),
                         const SizedBox(height: 16),
                         Center(
-                          child: Text(
-                            '$hh:$mm:$ss',
-                            style: Theme.of(context)
-                                .textTheme
-                                .headlineMedium
-                                ?.copyWith(
-                                  fontWeight: FontWeight.w800,
-                                  color: AppColors.primaryDark,
-                                ),
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 24,
+                              vertical: 12,
+                            ),
+                            decoration: BoxDecoration(
+                              color: active
+                                  ? AppColors.primary.withValues(alpha: 0.08)
+                                  : AppColors.surfaceMuted,
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: Text(
+                              '$hh:$mm:$ss',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .headlineMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: AppColors.primaryDark,
+                                    letterSpacing: 1.2,
+                                    fontFeatures: const [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
+                            ),
                           ),
                         ),
                         const SizedBox(height: 6),

@@ -1,6 +1,9 @@
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
+
+import '../../../core/config/env.dart';
 
 import '../../../core/network/api_response.dart';
 import '../../../core/theme/app_theme.dart';
@@ -386,6 +389,41 @@ class _LeaveApprovalsTab extends ConsumerWidget {
                     children: [
                       Row(
                         children: [
+                          Builder(
+                            builder: (_) {
+                              final name = leave.employeeName ?? 'Team Member';
+                              final initials = name
+                                  .trim()
+                                  .split(' ')
+                                  .where((w) => w.isNotEmpty)
+                                  .take(2)
+                                  .map((w) => w[0].toUpperCase())
+                                  .join();
+                              return CircleAvatar(
+                                radius: 15,
+                                backgroundColor:
+                                    AppColors.primary.withValues(alpha: 0.12),
+                                backgroundImage: (leave.employeeAvatar != null &&
+                                        leave.employeeAvatar!.isNotEmpty)
+                                    ? CachedNetworkImageProvider(
+                                        Env.resolveUrl(leave.employeeAvatar),
+                                      )
+                                    : null,
+                                child: (leave.employeeAvatar != null &&
+                                        leave.employeeAvatar!.isNotEmpty)
+                                    ? null
+                                    : Text(
+                                        initials.isEmpty ? 'U' : initials,
+                                        style: const TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 10),
                           Expanded(
                             child: Text(
                               leave.employeeName ?? 'Team Member',

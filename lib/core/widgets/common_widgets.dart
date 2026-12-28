@@ -12,6 +12,7 @@ class KpiCard extends StatelessWidget {
     this.subtitle,
     this.icon,
     this.accentColor = AppColors.primary,
+    this.valueColor,
     this.onTap,
   });
 
@@ -20,6 +21,7 @@ class KpiCard extends StatelessWidget {
   final String? subtitle;
   final IconData? icon;
   final Color accentColor;
+  final Color? valueColor;
   final VoidCallback? onTap;
 
   @override
@@ -50,23 +52,25 @@ class KpiCard extends StatelessWidget {
                   ),
                   if (icon != null)
                     Container(
-                      padding: const EdgeInsets.all(6),
+                      padding: const EdgeInsets.all(8),
                       decoration: BoxDecoration(
                         color: accentColor.withValues(alpha: 0.12),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(10),
                       ),
-                      child: Icon(icon, size: 16, color: accentColor),
+                      child: Icon(icon, size: 17, color: accentColor),
                     ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
               Text(
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       fontWeight: FontWeight.w800,
-                      color: AppColors.textPrimary,
+                      color: valueColor ?? AppColors.textPrimary,
+                      letterSpacing: -0.3,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
               ),
               if (subtitle != null && subtitle!.isNotEmpty) ...[
@@ -107,6 +111,7 @@ class StatusBadge extends StatelessWidget {
         s.contains('won') ||
         s.contains('active') ||
         s.contains('present') ||
+        s == 'checked in' ||
         s == 'done') {
       return AppColors.success;
     }
@@ -116,7 +121,8 @@ class StatusBadge extends StatelessWidget {
         s.contains('partial') ||
         s.contains('schedul') ||
         s.contains('follow') ||
-        s.contains('half')) {
+        s.contains('half') ||
+        s.contains('late')) {
       return AppColors.warning;
     }
     if (s.contains('reject') ||
@@ -124,10 +130,20 @@ class StatusBadge extends StatelessWidget {
         s.contains('cancel') ||
         s.contains('overdue') ||
         s.contains('lost') ||
-        s.contains('absent')) {
+        s.contains('absent') ||
+        s == 'high' ||
+        s == 'urgent' ||
+        s == 'critical') {
       return AppColors.danger;
     }
-    if (s.contains('sent') || s.contains('open') || s.contains('new')) {
+    if (s == 'medium' || s == 'normal') {
+      return AppColors.warning;
+    }
+    if (s == 'low' ||
+        s.contains('leave') ||
+        s.contains('sent') ||
+        s.contains('open') ||
+        s.contains('new')) {
       return AppColors.info;
     }
     return AppColors.textSecondary;
@@ -142,18 +158,36 @@ class StatusBadge extends StatelessWidget {
         : label[0].toUpperCase() + label.substring(1);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
         color: effectiveColor.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(20),
-      ),
-      child: Text(
-        display,
-        style: TextStyle(
-          fontSize: 11,
-          fontWeight: FontWeight.w700,
-          color: effectiveColor,
+        border: Border.all(
+          color: effectiveColor.withValues(alpha: 0.22),
+          width: 0.8,
         ),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: effectiveColor,
+              shape: BoxShape.circle,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            display,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: effectiveColor,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -533,16 +567,25 @@ Future<bool> showConfirmDialog(
       title: Text(title),
       content: Text(message),
       actions: [
-        TextButton(
-          onPressed: () => Navigator.of(ctx).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          style: destructive
-              ? FilledButton.styleFrom(backgroundColor: AppColors.danger)
-              : null,
-          onPressed: () => Navigator.of(ctx).pop(true),
-          child: Text(confirmLabel),
+        Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Cancel'),
+              ),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: FilledButton(
+                style: destructive
+                    ? FilledButton.styleFrom(backgroundColor: AppColors.danger)
+                    : null,
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: Text(confirmLabel),
+              ),
+            ),
+          ],
         ),
       ],
     ),
@@ -578,8 +621,8 @@ String formatDisplayDateTime(String? raw) {
   return DateFormat('dd MMM yyyy, hh:mm a').format(parsed.toLocal());
 }
 
-String formatCurrency(num amount, {String symbol = 'NPR '}) {
-  final formatter = NumberFormat('#,##0.##');
+String formatCurrency(num amount, {String symbol = '₹'}) {
+  final formatter = NumberFormat('#,##0.00');
   return '$symbol${formatter.format(amount)}';
 }
 

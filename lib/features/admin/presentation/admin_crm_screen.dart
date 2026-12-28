@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../staff/domain/staff_models.dart';
 import '../data/admin_repository.dart';
+import 'admin_leads_extras_screen.dart';
 import '../domain/admin_models.dart';
 
 final adminLeadsProvider = FutureProvider<List<LeadModel>>((ref) {
@@ -253,19 +254,58 @@ class _AdminLeadsTab extends ConsumerWidget {
           onRetry: () => ref.invalidate(adminLeadsProvider),
         ),
         data: (leads) {
-          if (leads.isEmpty) {
-            return const EmptyStateView(
-              title: 'No leads yet',
-              icon: Icons.leaderboard_outlined,
-            );
-          }
-          return ListView.separated(
-            padding: const EdgeInsets.all(16),
-            itemCount: leads.length,
-            separatorBuilder: (_, _) => const SizedBox(height: 10),
-            itemBuilder: (context, idx) {
-              final lead = leads[idx];
-              return Card(
+          return Column(
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                child: Row(
+                  children: [
+                    ActionChip(
+                      avatar: const Icon(Icons.event_note_outlined, size: 16),
+                      label: const Text('Follow-ups'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminFollowupsCalendarScreen(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ActionChip(
+                      avatar: const Icon(Icons.filter_alt_outlined, size: 16),
+                      label: const Text('Segments'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminLeadSegmentsScreen(),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    ActionChip(
+                      avatar: const Icon(Icons.delete_outline, size: 16),
+                      label: const Text('Trash'),
+                      onPressed: () => Navigator.of(context).push(
+                        MaterialPageRoute<void>(
+                          builder: (_) => const AdminLeadsTrashScreen(),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: leads.isEmpty
+                    ? const EmptyStateView(
+                        title: 'No leads yet',
+                        icon: Icons.leaderboard_outlined,
+                      )
+                    : ListView.separated(
+                        padding: const EdgeInsets.all(16),
+                        itemCount: leads.length,
+                        separatorBuilder: (_, _) => const SizedBox(height: 10),
+                        itemBuilder: (context, idx) {
+                          final lead = leads[idx];
+                          return Card(
                 child: ListTile(
                   onTap: () => context.push('/admin/leads/${lead.id}'),
                   title: Text(
@@ -284,6 +324,9 @@ class _AdminLeadsTab extends ConsumerWidget {
                 ),
               );
             },
+          ),
+              ),
+            ],
           );
         },
       ),

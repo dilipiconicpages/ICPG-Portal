@@ -86,14 +86,23 @@ class AdminRepository {
   Future<void> deleteLead(int id) =>
       _apiClient.delete(ApiEndpoints.adminLead(id));
 
-  Future<void> updateLeadStatus(int id, String status) => _apiClient.patch(
+  Future<void> updateLeadStatus(int id, String status, {String? notes}) =>
+      _apiClient.patch(
         ApiEndpoints.adminLeadStatus(id),
-        data: {'status': status},
+        data: {
+          'status': status,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        },
       );
 
-  Future<void> addLeadNote(int id, String note) => _apiClient.post(
+  Future<void> addLeadNote(int id, String note, {bool? isInternal}) =>
+      _apiClient.post(
         ApiEndpoints.adminLeadNotes(id),
-        data: {'note': note, 'body': note},
+        data: {
+          'note': note,
+          'body': note,
+          if (isInternal != null) 'is_internal': isInternal,
+        },
       );
 
   Future<void> deleteLeadNote(int leadId, int noteId) =>
@@ -119,6 +128,150 @@ class AdminRepository {
 
   Future<void> convertLead(int id) =>
       _apiClient.post(ApiEndpoints.adminLeadConvert(id));
+
+  // Task Pool & Team
+  Future<List<Map<String, dynamic>>> getTeam({
+    String? search,
+    String? department,
+  }) async {
+    final data = await _apiClient.get(
+      ApiEndpoints.adminTeam,
+      queryParameters: {
+        if (search != null && search.isNotEmpty) 'search': search,
+        if (department != null && department.isNotEmpty)
+          'department': department,
+      },
+    );
+    return extractMapList(data, keys: const ['team', 'members', 'items', 'data']);
+  }
+
+  Future<Map<String, dynamic>> getTeamMemberTasks(
+    int userId, {
+    String? status,
+    bool? overdue,
+  }) async {
+    final data = await _apiClient.get(
+      ApiEndpoints.adminTeamMemberTasks(userId),
+      queryParameters: {
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (overdue == true) 'overdue': 1,
+      },
+    );
+    return asMap(data);
+  }
+
+  Future<Map<String, dynamic>> getTaskPool({String tab = 'team'}) async {
+    final data = await _apiClient.get(
+      ApiEndpoints.adminTaskPool,
+      queryParameters: {'tab': tab},
+    );
+    return asMap(data);
+  }
+
+  Future<void> escalateTask(int id, String reason) => _apiClient.post(
+        ApiEndpoints.adminTaskEscalate(id),
+        data: {'reason': reason},
+      );
+
+  Future<void> reworkTask(int id, String notes, {String? dueDate}) =>
+      _apiClient.post(
+        ApiEndpoints.adminTaskRework(id),
+        data: {
+          'notes': notes,
+          if (dueDate != null && dueDate.isNotEmpty) 'due_date': dueDate,
+        },
+      );
+
+  Future<void> reviewTask(int id, String decision, {String? notes}) =>
+      _apiClient.post(
+        ApiEndpoints.adminTaskReviewDecide(id),
+        data: {
+          'decision': decision,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        },
+      );
+
+  Future<void> reassignLead(int id, int assignedTo, {String? notes}) =>
+      _apiClient.post(
+        ApiEndpoints.adminLeadReassign(id),
+        data: {
+          'assigned_to': assignedTo,
+          if (notes != null && notes.isNotEmpty) 'notes': notes,
+        },
+      );
+
+  Future<void> bulkReassignLeads(List<int> leadIds, int assignedTo) =>
+      _apiClient.post(
+        ApiEndpoints.adminLeadsBulkReassign,
+        data: {'lead_ids': leadIds, 'assigned_to': assignedTo},
+      );
+
+  Future<List<LeadModel>> getLeadsTrash({String? search, String? status}) async {
+    final data = await _apiClient.get(
+      ApiEndpoints.adminLeadsTrash,
+      queryParameters: {
+        if (search != null && search.isNotEmpty) 'search': search,
+        if (status != null && status.isNotEmpty) 'status': status,
+      },
+    );
+    return extractMapList(
+      data,
+      keys: const ['leads', 'items', 'data'],
+    ).map(LeadModel.fromJson).toList();
+  }
+
+  Future<void> restoreLead(int id) =>
+      _apiClient.post(ApiEndpoints.adminLeadRestore(id));
+
+  Future<void> forceDeleteLead(int id) =>
+      _apiClient.delete(ApiEndpoints.adminLeadForceDelete(id));
+
+  Future<Map<String, dynamic>> getFollowups({
+    int? employeeId,
+    String? filterStatus,
+    String? filterType,
+  }) async {
+    final data = await _apiClient.get(
+      ApiEndpoints.adminFollowups,
+      queryParameters: {
+        if (employeeId != null) 'employee_id': employeeId,
+        if (filterStatus != null && filterStatus.isNotEmpty)
+          'filter_status': filterStatus,
+        if (filterType != null && filterType.isNotEmpty)
+          'filter_type': filterType,
+      },
+    );
+    return asMap(data);
+  }
+
+  Future<List<Map<String, dynamic>>> getLeadSegments() async {
+    final data = await _apiClient.get(ApiEndpoints.adminLeadSegments);
+    return extractMapList(data, keys: const ['segments', 'items', 'data']);
+  }
+
+  Future<Map<String, dynamic>> getLeadSegmentFields() async {
+    final data = await _apiClient.get(ApiEndpoints.adminLeadSegmentFields);
+    return asMap(data);
+  }
+
+  Future<Map<String, dynamic>> previewLeadSegment(
+    Map<String, dynamic> rules,
+  ) async {
+    final data = await _apiClient.post(
+      ApiEndpoints.adminLeadSegmentPreview,
+      data: {'rules': rules},
+    );
+    return asMap(data);
+  }
+
+  Future<void> createLeadSegment(Map<String, dynamic> payload) =>
+      _apiClient.post(ApiEndpoints.adminLeadSegments, data: payload);
+
+  Future<void> updateLeadSegment(int id, Map<String, dynamic> payload) =>
+      _apiClient.put(ApiEndpoints.adminLeadSegment(id), data: payload);
+
+  Future<void> deleteLeadSegment(int id) =>
+      _apiClient.delete(ApiEndpoints.adminLeadSegment(id));
 
   // Customers
   Future<List<CustomerModel>> getCustomers() async {
@@ -189,12 +342,16 @@ class AdminRepository {
       _apiClient.post(
         ApiEndpoints.adminProjects,
         data: {
+          'title': name,
           'name': name,
           'customer_id': ?customerId,
           'status': ?status,
           if (description != null && description.isNotEmpty)
             'description': description,
-          if (deadline != null && deadline.isNotEmpty) 'deadline': deadline,
+          if (deadline != null && deadline.isNotEmpty) ...{
+            'deadline': deadline,
+            'due_date': deadline,
+          },
         },
       );
 
@@ -375,6 +532,153 @@ class AdminRepository {
           if (reference != null && reference.isNotEmpty) 'reference': reference,
         },
       );
+
+  Future<void> deleteInvoicePayment(int paymentId) =>
+      _apiClient.delete(ApiEndpoints.adminInvoicePayment(paymentId));
+
+  Future<Map<String, dynamic>> getInvoiceWhatsappOptions(int id) async {
+    final data = await _apiClient.get(ApiEndpoints.adminInvoiceWhatsapp(id));
+    return asMap(data);
+  }
+
+  Future<void> sendInvoiceWhatsapp(
+    int id, {
+    String? phone,
+    String? caption,
+    String? brand,
+  }) =>
+      _apiClient.post(
+        ApiEndpoints.adminInvoiceWhatsapp(id),
+        data: {
+          if (phone != null && phone.isNotEmpty) 'phone': phone,
+          if (caption != null && caption.isNotEmpty) 'caption': caption,
+          if (brand != null && brand.isNotEmpty) 'brand': brand,
+        },
+      );
+
+  Future<List<Map<String, dynamic>>> getRecurringInvoices() async {
+    final data = await _apiClient.get(ApiEndpoints.adminRecurringInvoices);
+    final map = asMap(data);
+    final templates = map['templates'] is Map ? asMap(map['templates']) : map;
+    return extractMapList(templates, keys: const ['items', 'templates', 'data']);
+  }
+
+  Future<void> toggleRecurringInvoice(int id) =>
+      _apiClient.post(ApiEndpoints.adminRecurringInvoiceToggle(id));
+
+  Future<void> generateRecurringInvoice(int id) =>
+      _apiClient.post(ApiEndpoints.adminRecurringInvoiceGenerate(id));
+
+  Future<void> deleteRecurringInvoice(int id) =>
+      _apiClient.delete(ApiEndpoints.adminRecurringInvoice(id));
+
+  // WhatsApp Admin
+  Future<Map<String, dynamic>> getWaStatus() async {
+    final data = await _apiClient.get(ApiEndpoints.adminWaStatus);
+    return asMap(data);
+  }
+
+  Future<void> reconnectWa(String scope) =>
+      _apiClient.post(ApiEndpoints.adminWaReconnect, data: {'scope': scope});
+
+  Future<Map<String, dynamic>> getWaQr(String scope) async {
+    final data = await _apiClient.get(
+      ApiEndpoints.adminWaQr,
+      queryParameters: {'scope': scope},
+    );
+    return asMap(data);
+  }
+
+  Future<void> logoutWa(String scope) =>
+      _apiClient.post(ApiEndpoints.adminWaLogout, data: {'scope': scope});
+
+  Future<List<Map<String, dynamic>>> getWaConversations({
+    String? q,
+    String? status,
+  }) async {
+    final data = await _apiClient.get(
+      ApiEndpoints.adminWaConversations,
+      queryParameters: {
+        if (q != null && q.isNotEmpty) 'q': q,
+        if (status != null && status.isNotEmpty) 'status': status,
+      },
+    );
+    return extractMapList(
+      data,
+      keys: const ['conversations', 'items', 'data'],
+    );
+  }
+
+  Future<Map<String, dynamic>> getWaConversation(int id) async {
+    final data = await _apiClient.get(ApiEndpoints.adminWaConversation(id));
+    return asMap(data);
+  }
+
+  Future<void> sendWaMessage(int conversationId, String body) =>
+      _apiClient.post(
+        ApiEndpoints.adminWaConversationMessages(conversationId),
+        data: {'body': body},
+      );
+
+  Future<List<Map<String, dynamic>>> getWaContacts({String? q}) async {
+    final data = await _apiClient.get(
+      ApiEndpoints.adminWaContacts,
+      queryParameters: {if (q != null && q.isNotEmpty) 'q': q},
+    );
+    return extractMapList(data, keys: const ['contacts', 'items', 'data']);
+  }
+
+  Future<List<Map<String, dynamic>>> getWaTemplates() async {
+    final data = await _apiClient.get(ApiEndpoints.adminWaTemplates);
+    return extractMapList(data, keys: const ['templates', 'items', 'data']);
+  }
+
+  Future<List<Map<String, dynamic>>> getWaCampaigns() async {
+    final data = await _apiClient.get(ApiEndpoints.adminWaCampaigns);
+    return extractMapList(data, keys: const ['campaigns', 'items', 'data']);
+  }
+
+  Future<void> waCampaignAction(int id, String action) =>
+      _apiClient.post(ApiEndpoints.adminWaCampaignAction(id, action));
+
+  // Email Marketing Admin
+  Future<Map<String, dynamic>> getMarketingDashboard() async {
+    final data = await _apiClient.get(ApiEndpoints.adminMarketingDashboard);
+    return asMap(data);
+  }
+
+  Future<List<Map<String, dynamic>>> getMarketingTemplates() async {
+    final data = await _apiClient.get(ApiEndpoints.adminMarketingTemplates);
+    return extractMapList(data, keys: const ['templates', 'items', 'data']);
+  }
+
+  Future<List<Map<String, dynamic>>> getMarketingCampaigns({
+    String? status,
+    String? q,
+  }) async {
+    final data = await _apiClient.get(
+      ApiEndpoints.adminMarketingCampaigns,
+      queryParameters: {
+        if (status != null && status.isNotEmpty) 'status': status,
+        if (q != null && q.isNotEmpty) 'q': q,
+      },
+    );
+    return extractMapList(data, keys: const ['campaigns', 'items', 'data']);
+  }
+
+  Future<void> marketingCampaignAction(int id, String action) =>
+      _apiClient.post(ApiEndpoints.adminMarketingCampaignAction(id, action));
+
+  Future<List<Map<String, dynamic>>> getMarketingSuppressions() async {
+    final data = await _apiClient.get(ApiEndpoints.adminMarketingSuppressions);
+    return extractMapList(
+      data,
+      keys: const ['suppressions', 'items', 'data'],
+    );
+  }
+
+  Future<void> deleteMarketingSuppression(int id) =>
+      _apiClient.delete(ApiEndpoints.adminMarketingSuppression(id));
 
   // Expenses
   Future<List<ExpenseModel>> getExpenses({bool pendingOnly = false}) async {

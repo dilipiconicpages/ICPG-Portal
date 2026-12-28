@@ -148,6 +148,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/staff/sales',
+        redirect: (_, _) =>
+            ref.read(authProvider).user?.canAccessSales == true ? null : '/staff',
         builder: (_, _) => const StaffSalesScreen(),
       ),
       GoRoute(
@@ -189,24 +191,34 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/staff/content',
+        redirect: (_, _) =>
+            ref.read(authProvider).user?.canAccessMarketing == true ? null : '/staff',
         builder: (_, _) => const StaffContentListScreen(),
       ),
       GoRoute(
         path: '/staff/content/:id',
+        redirect: (_, _) =>
+            ref.read(authProvider).user?.canAccessMarketing == true ? null : '/staff',
         builder: (_, state) => StaffContentDetailScreen(
           postId: int.parse(state.pathParameters['id']!),
         ),
       ),
       GoRoute(
         path: '/staff/marketing',
+        redirect: (_, _) =>
+            ref.read(authProvider).user?.canAccessMarketing == true ? null : '/staff',
         builder: (_, _) => const StaffMarketingScreen(),
       ),
       GoRoute(
         path: '/staff/whatsapp',
+        redirect: (_, _) =>
+            ref.read(authProvider).user?.canAccessMarketing == true ? null : '/staff',
         builder: (_, _) => const StaffWhatsappListScreen(),
       ),
       GoRoute(
         path: '/staff/whatsapp/:id',
+        redirect: (_, _) =>
+            ref.read(authProvider).user?.canAccessMarketing == true ? null : '/staff',
         builder: (_, state) => StaffWhatsappChatScreen(
           conversationId: int.parse(state.pathParameters['id']!),
         ),

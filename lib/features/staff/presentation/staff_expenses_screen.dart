@@ -36,19 +36,83 @@ class StaffExpensesScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(staffExpensesProvider),
           ),
           data: (expenses) {
-            if (expenses.isEmpty) {
-              return const EmptyStateView(
-                title: 'No expenses submitted',
-                subtitle: 'Submit reimbursement claims with receipt photos.',
-                icon: Icons.receipt_long_outlined,
-              );
-            }
+            final totalClaimed =
+                expenses.fold<double>(0, (s, e) => s + e.amount);
+            final pendingList = expenses
+                .where((e) => e.status.toLowerCase() == 'pending')
+                .toList();
+            final approvedList = expenses
+                .where((e) => e.status.toLowerCase() == 'approved')
+                .toList();
+            final rejectedList = expenses
+                .where((e) => e.status.toLowerCase() == 'rejected')
+                .toList();
+            final pendingSum =
+                pendingList.fold<double>(0, (s, e) => s + e.amount);
+            final approvedSum =
+                approvedList.fold<double>(0, (s, e) => s + e.amount);
+            final rejectedSum =
+                rejectedList.fold<double>(0, (s, e) => s + e.amount);
+
             return ListView.separated(
               padding: const EdgeInsets.all(16),
-              itemCount: expenses.length,
+              itemCount: expenses.isEmpty ? 2 : expenses.length + 1,
               separatorBuilder: (_, _) => const SizedBox(height: 10),
               itemBuilder: (context, idx) {
-                final item = expenses[idx];
+                if (idx == 0) {
+                  return Column(
+                    children: [
+                      GridView.count(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                        childAspectRatio: 1.45,
+                        children: [
+                          KpiCard(
+                            label: 'TOTAL CLAIMED',
+                            value: formatCurrency(totalClaimed),
+                            subtitle: '${expenses.length} claims',
+                          ),
+                          KpiCard(
+                            label: 'PENDING',
+                            value: formatCurrency(pendingSum),
+                            subtitle: '${pendingList.length} claims',
+                            accentColor: AppColors.warning,
+                            valueColor: AppColors.warning,
+                          ),
+                          KpiCard(
+                            label: 'APPROVED',
+                            value: formatCurrency(approvedSum),
+                            subtitle: '${approvedList.length} claims',
+                            accentColor: AppColors.success,
+                            valueColor: AppColors.success,
+                          ),
+                          KpiCard(
+                            label: 'REJECTED',
+                            value: formatCurrency(rejectedSum),
+                            subtitle: '${rejectedList.length} claims',
+                            accentColor: AppColors.danger,
+                            valueColor: AppColors.danger,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                    ],
+                  );
+                }
+                if (expenses.isEmpty) {
+                  return const Padding(
+                    padding: EdgeInsets.only(top: 24),
+                    child: EmptyStateView(
+                      title: 'No expense claims yet',
+                      subtitle: 'Submit a reimbursement claim to get started.',
+                      icon: Icons.receipt_long_outlined,
+                    ),
+                  );
+                }
+                final item = expenses[idx - 1];
                 return Card(
                   child: ListTile(
                     title: Text(
@@ -137,6 +201,7 @@ class _CreateExpenseSheetState extends ConsumerState<_CreateExpenseSheet> {
   DateTime _date = DateTime.now();
   PickedFileInfo? _receipt;
   bool _submitting = false;
+  int _categoryId = 1;
   String? _error;
 
   @override
@@ -158,6 +223,7 @@ class _CreateExpenseSheetState extends ConsumerState<_CreateExpenseSheet> {
             title: _titleCtrl.text.trim(),
             amount: double.parse(_amountCtrl.text.trim()),
             expenseDate: DateFormat('yyyy-MM-dd').format(_date),
+            categoryId: _categoryId,
             description: _descCtrl.text.trim(),
             receipt: _receipt,
           );
@@ -192,7 +258,7 @@ class _CreateExpenseSheetState extends ConsumerState<_CreateExpenseSheet> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               Text(
-                'Submit Expense',
+                'Submit Expense Claim',
                 style: Theme.of(context)
                     .textTheme
                     .titleMedium
@@ -200,48 +266,82 @@ class _CreateExpenseSheetState extends ConsumerState<_CreateExpenseSheet> {
               ),
               const SizedBox(height: 12),
               FormErrorBanner(message: _error),
-              TextFormField(
-                controller: _titleCtrl,
-                decoration: const InputDecoration(labelText: 'Title'),
-                validator: (v) =>
-                    (v == null || v.trim().isEmpty) ? 'Required' : null,
-              ),
-              const SizedBox(height: 12),
-              TextFormField(
-                controller: _amountCtrl,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
-                decoration: const InputDecoration(labelText: 'Amount'),
-                validator: (v) {
-                  final parsed = double.tryParse(v ?? '');
-                  if (parsed == null || parsed <= 0) {
-                    return 'Enter a valid amount';
-                  }
-                  return null;
+              DropdownButtonFormField<int>(
+                initialValue: _categoryId,
+                decoration: const InputDecoration(labelText: 'Category'),
+                items: const [
+                  DropdownMenuItem(value: 1, child: Text('AI tools')),
+                  DropdownMenuItem(value: 2, child: Text('Travel / Transport')),
+                  DropdownMenuItem(
+                    value: 3,
+                    child: Text('Meals & Refreshments'),
+                  ),
+                  DropdownMenuItem(value: 4, child: Text('Office Supplies')),
+                  DropdownMenuItem(value: 5, child: Text('Software / Tools')),
+                  DropdownMenuItem(value: 6, child: Text('Other')),
+                ],
+                onChanged: (v) {
+                  if (v != null) setState(() => _categoryId = v);
                 },
               ),
               const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: () async {
-                  final picked = await showDatePicker(
-                    context: context,
-                    initialDate: _date,
-                    firstDate: DateTime(2024),
-                    lastDate: DateTime.now().add(const Duration(days: 1)),
-                  );
-                  if (picked != null) setState(() => _date = picked);
-                },
-                icon: const Icon(Icons.calendar_today),
-                label: Text(
-                  'Date: ${DateFormat('dd MMM yyyy').format(_date)}',
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: TextFormField(
+                      controller: _amountCtrl,
+                      keyboardType:
+                          const TextInputType.numberWithOptions(decimal: true),
+                      decoration: const InputDecoration(
+                        labelText: 'Amount (₹)',
+                        hintText: '0.00',
+                      ),
+                      validator: (v) {
+                        final parsed = double.tryParse(v ?? '');
+                        if (parsed == null || parsed <= 0) {
+                          return 'Enter a valid amount';
+                        }
+                        return null;
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () async {
+                        final picked = await showDatePicker(
+                          context: context,
+                          initialDate: _date,
+                          firstDate: DateTime(2024),
+                          lastDate:
+                              DateTime.now().add(const Duration(days: 1)),
+                        );
+                        if (picked != null) setState(() => _date = picked);
+                      },
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Expense date',
+                          suffixIcon:
+                              Icon(Icons.calendar_today_outlined, size: 16),
+                        ),
+                        child: Text(DateFormat('dd/MM/yyyy').format(_date)),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
+              const Text(
+                'Description',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
+              ),
+              const SizedBox(height: 6),
               TextFormField(
                 controller: _descCtrl,
-                maxLines: 2,
-                decoration:
-                    const InputDecoration(labelText: 'Description (optional)'),
+                maxLines: 3,
+                decoration: const InputDecoration(
+                  hintText: 'What was this expense for?',
+                ),
               ),
               const SizedBox(height: 12),
               OutlinedButton.icon(
@@ -249,19 +349,33 @@ class _CreateExpenseSheetState extends ConsumerState<_CreateExpenseSheet> {
                   final file = await FileHelpers.showMediaSourceSheet(context);
                   if (file != null) setState(() => _receipt = file);
                 },
-                icon: const Icon(Icons.attach_file),
+                icon: const Icon(Icons.upload_file_outlined),
                 label: Text(
                   _receipt == null
-                      ? 'Attach Receipt (Optional)'
+                      ? 'Choose Receipt (JPG, PNG, PDF, WEBP)'
                       : 'Receipt: ${_receipt!.name}',
                 ),
               ),
               const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _submitting ? null : _submit,
-                child: _submitting
-                    ? const CircularProgressIndicator(color: Colors.white)
-                    : const Text('Submit Expense'),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed:
+                          _submitting ? null : () => Navigator.pop(context),
+                      child: const Text('Cancel'),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: _submitting ? null : _submit,
+                      child: _submitting
+                          ? const CircularProgressIndicator(color: Colors.white)
+                          : const Text('Submit Claim'),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

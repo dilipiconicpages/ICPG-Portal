@@ -52,9 +52,13 @@ class ApiEndpoints {
 
   static const String staffTasks = '/staff/tasks';
   static const String staffTasksStats = '/staff/tasks/stats';
+  static const String staffTaskDelegates = '/staff/tasks/delegates';
   static String staffTask(int id) => '/staff/tasks/$id';
+  static String staffTaskDelegate(int id) => '/staff/tasks/$id/delegate';
   static String staffTaskStatus(int id) => '/staff/tasks/$id/status';
   static String staffTaskComments(int id) => '/staff/tasks/$id/comments';
+  static String staffTaskComment(int taskId, int commentId) =>
+      '/staff/tasks/$taskId/comments/$commentId';
   static String staffTaskSubtasks(int id) => '/staff/tasks/$id/subtasks';
   static String staffTaskSubtask(int taskId, int subtaskId) =>
       '/staff/tasks/$taskId/subtasks/$subtaskId';
@@ -118,6 +122,9 @@ class ApiEndpoints {
 
   static const String adminLeads = '/admin/leads';
   static const String adminLeadsStats = '/admin/leads/stats';
+  static const String adminLeadsBulkReassign = '/admin/leads/bulk-reassign';
+  static const String adminLeadsImport = '/admin/leads/import';
+  static const String adminLeadsTrash = '/admin/leads/trash';
   static String adminLead(int id) => '/admin/leads/$id';
   static String adminLeadStatus(int id) => '/admin/leads/$id/status';
   static String adminLeadNotes(int id) => '/admin/leads/$id/notes';
@@ -127,6 +134,100 @@ class ApiEndpoints {
   static String adminLeadFollowupComplete(int leadId, int followupId) =>
       '/admin/leads/$leadId/followups/$followupId/complete';
   static String adminLeadConvert(int id) => '/admin/leads/$id/convert';
+  static String adminLeadReassign(int id) => '/admin/leads/$id/reassign';
+  static String adminLeadRestore(int id) => '/admin/leads/$id/restore';
+  static String adminLeadForceDelete(int id) => '/admin/leads/$id/force';
+  static const String adminFollowups = '/admin/followups';
+  static const String adminLeadSegments = '/admin/lead-segments';
+  static const String adminLeadSegmentFields = '/admin/lead-segments/fields';
+  static const String adminLeadSegmentPreview = '/admin/lead-segments/preview';
+  static String adminLeadSegment(int id) => '/admin/lead-segments/$id';
+
+  // Admin WhatsApp
+  static const String adminWaStatus = '/admin/wa/status';
+  static const String adminWaReconnect = '/admin/wa/reconnect';
+  static const String adminWaQr = '/admin/wa/qr';
+  static const String adminWaLogout = '/admin/wa/logout';
+  static const String adminWaConnectionLogs = '/admin/wa/connection-logs';
+  static const String adminWaDashboard = '/admin/wa/dashboard';
+  static const String adminWaConversations = '/admin/wa/conversations';
+  static String adminWaConversation(int id) => '/admin/wa/conversations/$id';
+  static String adminWaConversationLinkLead(int id) =>
+      '/admin/wa/conversations/$id/link-lead';
+  static String adminWaConversationMessages(int id) =>
+      '/admin/wa/conversations/$id/messages';
+  static String adminWaConversationMedia(int id) =>
+      '/admin/wa/conversations/$id/messages/media';
+  static String adminWaMessageRetry(int id) => '/admin/wa/messages/$id/retry';
+  static String adminWaMessageMedia(int id) => '/admin/wa/messages/$id/media';
+  static String adminWaConversationNotes(int id) =>
+      '/admin/wa/conversations/$id/notes';
+  static String adminWaConversationNote(int id, int noteId) =>
+      '/admin/wa/conversations/$id/notes/$noteId';
+  static String adminWaConversationTags(int id) =>
+      '/admin/wa/conversations/$id/tags';
+  static String adminWaConversationTag(int id, int tagId) =>
+      '/admin/wa/conversations/$id/tags/$tagId';
+  static String adminWaConversationFollowups(int id) =>
+      '/admin/wa/conversations/$id/followups';
+  static const String adminWaFollowups = '/admin/wa/followups';
+  static const String adminWaTags = '/admin/wa/tags';
+  static String adminWaTag(int id) => '/admin/wa/tags/$id';
+  static const String adminWaContacts = '/admin/wa/contacts';
+  static String adminWaContact(int id) => '/admin/wa/contacts/$id';
+  static String adminWaContactLinkLead(int id) =>
+      '/admin/wa/contacts/$id/link-lead';
+  static String adminLeadWhatsappMessages(int id) =>
+      '/admin/leads/$id/whatsapp/messages';
+  static String adminLeadWhatsapp(int id) => '/admin/leads/$id/whatsapp';
+  static String adminLeadWhatsappMedia(int id) =>
+      '/admin/leads/$id/whatsapp/media';
+  static const String adminWaTemplates = '/admin/wa/templates';
+  static const String adminWaQuickReplies = '/admin/wa/quick-replies';
+  static String adminWaTemplate(int id) => '/admin/wa/templates/$id';
+  static String adminWaTemplatePreview(int id) =>
+      '/admin/wa/templates/$id/preview';
+  static const String adminWaCampaigns = '/admin/wa/campaigns';
+  static const String adminWaCampaignsPreview = '/admin/wa/campaigns/preview';
+  static String adminWaCampaign(int id) => '/admin/wa/campaigns/$id';
+  static String adminWaCampaignAction(int id, String action) =>
+      '/admin/wa/campaigns/$id/$action';
+
+  // Admin Email Marketing
+  static const String adminMarketingDashboard = '/admin/marketing/dashboard';
+  static const String adminMarketingReports = '/admin/marketing/reports';
+  static const String adminMarketingTemplates = '/admin/marketing/templates';
+  static const String adminMarketingTemplatesFormData =
+      '/admin/marketing/templates/form-data';
+  static String adminMarketingTemplate(int id) =>
+      '/admin/marketing/templates/$id';
+  static const String adminMarketingTemplatesAssist =
+      '/admin/marketing/templates/assist';
+  static const String adminMarketingCampaigns = '/admin/marketing/campaigns';
+  static const String adminMarketingCampaignsQuick =
+      '/admin/marketing/campaigns/quick';
+  static const String adminMarketingCampaignsFormData =
+      '/admin/marketing/campaigns/form-data';
+  static const String adminMarketingCampaignsPreview =
+      '/admin/marketing/campaigns/preview';
+  static String adminMarketingCampaign(int id) =>
+      '/admin/marketing/campaigns/$id';
+  static String adminMarketingCampaignProgress(int id) =>
+      '/admin/marketing/campaigns/$id/progress';
+  static String adminMarketingCampaignAction(int id, String action) =>
+      '/admin/marketing/campaigns/$id/$action';
+  static const String adminMarketingLeadEmailTemplates =
+      '/admin/marketing/lead-email/templates';
+  static const String adminMarketingLeadEmailPreview =
+      '/admin/marketing/lead-email/preview';
+  static const String adminMarketingLeadEmailTest =
+      '/admin/marketing/lead-email/test';
+  static const String adminMarketingLeadEmailSend =
+      '/admin/marketing/lead-email/send';
+  static const String adminMarketingSuppressions =
+      '/admin/marketing/suppressions';
+  static String adminMarketingSuppression(int id) =>
+      '/admin/marketing/suppressions/$id';
 
   static const String adminCustomers = '/admin/customers';
   static String adminCustomer(int id) => '/admin/customers/$id';
@@ -138,21 +239,52 @@ class ApiEndpoints {
   static String adminProjectUpdate(int projectId, int updateId) =>
       '/admin/projects/$projectId/updates/$updateId';
 
+  static const String adminTeam = '/admin/team';
+  static String adminTeamMemberTasks(int userId) => '/admin/team/$userId/tasks';
+  static const String adminTaskPool = '/admin/task-pool';
   static const String adminTasks = '/admin/tasks';
   static const String adminTasksStats = '/admin/tasks/stats';
   static String adminTask(int id) => '/admin/tasks/$id';
   static String adminTaskStatus(int id) => '/admin/tasks/$id/status';
+  static String adminTaskDelegate(int id) => '/admin/tasks/$id/delegate';
+  static String adminTaskEscalate(int id) => '/admin/tasks/$id/escalate';
+  static String adminTaskRework(int id) => '/admin/tasks/$id/rework';
+  static String adminTaskReviewSubmit(int id) =>
+      '/admin/tasks/$id/review/submit';
+  static String adminTaskReviewDecide(int id) =>
+      '/admin/tasks/$id/review/decide';
   static String adminTaskComments(int id) => '/admin/tasks/$id/comments';
+  static String adminTaskComment(int taskId, int commentId) =>
+      '/admin/tasks/$taskId/comments/$commentId';
   static String adminTaskSubtasks(int id) => '/admin/tasks/$id/subtasks';
   static String adminTaskSubtask(int taskId, int subtaskId) =>
       '/admin/tasks/$taskId/subtasks/$subtaskId';
+  static String adminTaskCollaborators(int id) =>
+      '/admin/tasks/$id/collaborators';
+  static String adminTaskCollaborator(int taskId, int userId) =>
+      '/admin/tasks/$taskId/collaborators/$userId';
+  static String adminTaskAttachments(int id) => '/admin/tasks/$id/attachments';
+  static String adminTaskAttachment(int taskId, int attachmentId) =>
+      '/admin/tasks/$taskId/attachments/$attachmentId';
 
   static const String adminInvoices = '/admin/invoices';
   static String adminInvoice(int id) => '/admin/invoices/$id';
   static String adminInvoiceSend(int id) => '/admin/invoices/$id/send';
   static String adminInvoiceCancel(int id) => '/admin/invoices/$id/cancel';
   static String adminInvoicePayments(int id) => '/admin/invoices/$id/payments';
+  static String adminInvoicePayment(int paymentId) =>
+      '/admin/invoice-payments/$paymentId';
   static String adminInvoicePdf(int id) => '/admin/invoices/$id/pdf';
+  static String adminInvoiceWhatsapp(int id) => '/admin/invoices/$id/whatsapp';
+  static const String adminRecurringInvoices = '/admin/recurring-invoices';
+  static const String adminRecurringInvoicesFormData =
+      '/admin/recurring-invoices/form-data';
+  static String adminRecurringInvoice(int id) =>
+      '/admin/recurring-invoices/$id';
+  static String adminRecurringInvoiceToggle(int id) =>
+      '/admin/recurring-invoices/$id/toggle';
+  static String adminRecurringInvoiceGenerate(int id) =>
+      '/admin/recurring-invoices/$id/generate';
 
   static const String adminExpenses = '/admin/expenses';
   static const String adminExpensesPending = '/admin/expenses/pending';

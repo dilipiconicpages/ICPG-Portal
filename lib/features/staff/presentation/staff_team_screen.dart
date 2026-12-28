@@ -115,22 +115,89 @@ class StaffTeamMemberDetailScreen extends ConsumerWidget {
         data: (member) => ListView(
           padding: const EdgeInsets.all(16),
           children: [
+            Container(
+              padding: const EdgeInsets.all(18),
+              decoration: BoxDecoration(
+                gradient: AppColors.heroGradient,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppColors.primary.withValues(alpha: 0.22),
+                    blurRadius: 16,
+                    offset: const Offset(0, 6),
+                  ),
+                ],
+              ),
+              child: Row(
+                children: [
+                  CircleAvatar(
+                    radius: 30,
+                    backgroundColor: Colors.white.withValues(alpha: 0.2),
+                    backgroundImage: (member.avatar != null &&
+                            member.avatar!.isNotEmpty)
+                        ? CachedNetworkImageProvider(
+                            Env.resolveUrl(member.avatar),
+                          )
+                        : null,
+                    child: (member.avatar != null && member.avatar!.isNotEmpty)
+                        ? null
+                        : Text(
+                            member.name.isNotEmpty
+                                ? member.name[0].toUpperCase()
+                                : 'U',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 22,
+                            ),
+                          ),
+                  ),
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          member.name,
+                          style:
+                              Theme.of(context).textTheme.titleLarge?.copyWith(
+                                    fontWeight: FontWeight.w800,
+                                    color: Colors.white,
+                                  ),
+                        ),
+                        if (member.designation != null &&
+                            member.designation!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            _titleCase(member.designation!),
+                            style:
+                                Theme.of(context).textTheme.bodySmall?.copyWith(
+                                      color:
+                                          Colors.white.withValues(alpha: 0.85),
+                                    ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
+                        StatusBadge(
+                          status: member.status ?? 'Active',
+                          color: Colors.white,
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 16),
             Card(
               child: Padding(
                 padding: const EdgeInsets.all(16),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      member.name,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleLarge
-                          ?.copyWith(fontWeight: FontWeight.w800),
-                    ),
+                    const SectionHeader(title: 'Contact & Department'),
                     const SizedBox(height: 10),
                     InfoRow(label: 'Email', value: member.email),
-                    InfoRow(label: 'Phone', value: member.phone ?? '—'),
                     InfoRow(
                       label: 'Designation',
                       value: member.designation != null &&

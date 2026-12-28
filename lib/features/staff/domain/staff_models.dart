@@ -238,6 +238,7 @@ class LeaveModel {
     this.halfDaySession,
     this.reason,
     this.employeeName,
+    this.employeeAvatar,
     this.rejectionReason,
   });
 
@@ -251,6 +252,7 @@ class LeaveModel {
   final String? halfDaySession;
   final String? reason;
   final String? employeeName;
+  final String? employeeAvatar;
   final String? rejectionReason;
 
   factory LeaveModel.fromJson(Map<String, dynamic> json) {
@@ -272,6 +274,9 @@ class LeaveModel {
       ),
       reason: asNullableString(json['reason'] ?? json['notes']),
       employeeName: asNullableString(user['name'] ?? json['employee_name']),
+      employeeAvatar: asNullableString(
+        user['avatar_url'] ?? user['avatar'] ?? json['employee_avatar'],
+      ),
       rejectionReason: asNullableString(
         json['rejection_reason'] ?? json['decision_notes'],
       ),
@@ -368,6 +373,9 @@ class ProjectModel {
     this.progress = 0,
     this.deadline,
     this.startDate,
+    this.department,
+    this.tasksTotal = 0,
+    this.tasksCompleted = 0,
     this.updates = const [],
     this.tasks = const [],
   });
@@ -380,6 +388,9 @@ class ProjectModel {
   final int progress;
   final String? deadline;
   final String? startDate;
+  final String? department;
+  final int tasksTotal;
+  final int tasksCompleted;
   final List<ProjectUpdateModel> updates;
   final List<TaskModel> tasks;
 
@@ -391,8 +402,14 @@ class ProjectModel {
       status: asString(json['status'], fallback: 'active'),
       description: asNullableString(json['description']),
       customerName: asNullableString(
-        customer['name'] ?? customer['company_name'] ?? json['customer_name'],
+        customer['name'] ??
+            customer['company_name'] ??
+            json['customer_name'] ??
+            json['client_name'],
       ),
+      department: asNullableString(json['department']),
+      tasksTotal: asInt(json['tasks_total']),
+      tasksCompleted: asInt(json['tasks_completed']),
       progress: asInt(json['progress'] ?? json['progress_percent']),
       deadline: asNullableString(json['deadline'] ?? json['due_date'] ?? json['end_date']),
       startDate: asNullableString(json['start_date']),
@@ -494,7 +511,13 @@ class TaskModel {
       priority: asString(json['priority'], fallback: 'medium'),
       description: asNullableString(json['description']),
       dueDate: asNullableString(json['due_date'] ?? json['deadline']),
-      projectName: asNullableString(project['name'] ?? json['project_name']),
+      projectName: asNullableString(
+        project['name'] ??
+            project['title'] ??
+            json['project_name'] ??
+            json['project_title'] ??
+            (json['project'] is String ? json['project'] : null),
+      ),
       assigneeName: asNullableString(assignee['name'] ?? json['assignee_name']),
       assigneeAvatar: asNullableString(
         assignee['avatar'] ?? assignee['avatar_url'] ?? assignee['photo'],

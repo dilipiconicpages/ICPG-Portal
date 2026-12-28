@@ -53,7 +53,6 @@ class ProfileScreen extends ConsumerStatefulWidget {
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
   final _formKey = GlobalKey<FormState>();
   late final TextEditingController _nameCtrl;
-  late final TextEditingController _phoneCtrl;
   bool _saving = false;
   String? _error;
 
@@ -62,13 +61,11 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     super.initState();
     final user = ref.read(authProvider).user;
     _nameCtrl = TextEditingController(text: user?.name ?? '');
-    _phoneCtrl = TextEditingController(text: user?.phone ?? '');
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
-    _phoneCtrl.dispose();
     super.dispose();
   }
 
@@ -81,7 +78,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     try {
       await ref.read(authProvider.notifier).updateProfile(
             name: _nameCtrl.text,
-            phone: _phoneCtrl.text,
           );
       if (mounted) {
         showAppSnackBar(context, 'Profile updated.');
@@ -107,50 +103,62 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 28,
-                    backgroundColor: AppColors.primary.withValues(alpha: 0.12),
-                    backgroundImage: (user.avatar != null &&
-                            user.avatar!.isNotEmpty)
-                        ? CachedNetworkImageProvider(Env.resolveUrl(user.avatar))
-                        : null,
-                    child: (user.avatar != null && user.avatar!.isNotEmpty)
-                        ? null
-                        : Text(
-                            user.name.isNotEmpty
-                                ? user.name[0].toUpperCase()
-                                : 'U',
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.w800,
-                              color: AppColors.primary,
-                            ),
+          Container(
+            padding: const EdgeInsets.all(18),
+            decoration: BoxDecoration(
+              gradient: AppColors.heroGradient,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primary.withValues(alpha: 0.22),
+                  blurRadius: 16,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            ),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 28,
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  backgroundImage: (user.avatar != null &&
+                          user.avatar!.isNotEmpty)
+                      ? CachedNetworkImageProvider(Env.resolveUrl(user.avatar))
+                      : null,
+                  child: (user.avatar != null && user.avatar!.isNotEmpty)
+                      ? null
+                      : Text(
+                          user.name.isNotEmpty
+                              ? user.name[0].toUpperCase()
+                              : 'U',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w800,
+                            fontSize: 20,
                           ),
-                  ),
-                  const SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          user.name,
-                          style: Theme.of(context)
-                              .textTheme
-                              .titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w700),
                         ),
-                        Text(
-                          user.email,
-                          style: Theme.of(context)
-                              .textTheme
-                              .bodySmall
-                              ?.copyWith(color: AppColors.textMuted),
-                        ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        user.name,
+                        style: Theme.of(context)
+                            .textTheme
+                            .titleMedium
+                            ?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              color: Colors.white,
+                            ),
+                      ),
+                      Text(
+                        user.email,
+                        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                              color: Colors.white.withValues(alpha: 0.82),
+                            ),
+                      ),
                         if (user.designation != null ||
                             user.department != null) ...[
                           const SizedBox(height: 2),
@@ -171,31 +179,34 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                             style: Theme.of(context)
                                 .textTheme
                                 .labelSmall
-                                ?.copyWith(color: AppColors.textSecondary),
+                                ?.copyWith(
+                                  color: Colors.white.withValues(alpha: 0.78),
+                                ),
                           ),
                         ],
-                        const SizedBox(height: 6),
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: 6,
+                          runSpacing: 6,
                           children: [
                             StatusBadge(
                               status: user.role.toUpperCase(),
-                              color: AppColors.primary,
+                              color: Colors.white,
                             ),
                             if (user.isManager)
                               const StatusBadge(
                                 status: 'Manager',
-                                color: AppColors.purple,
+                                color: Colors.white,
                               ),
                             if (user.isSales)
                               const StatusBadge(
                                 status: 'Sales',
-                                color: AppColors.secondary,
+                                color: Colors.white,
                               ),
                             if (user.isHr)
                               const StatusBadge(
                                 status: 'HR',
-                                color: AppColors.info,
+                                color: Colors.white,
                               ),
                           ],
                         ),
@@ -204,7 +215,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                   ),
                 ],
               ),
-            ),
           ),
           const SizedBox(height: 16),
           Card(
@@ -231,11 +241,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           (v == null || v.trim().isEmpty) ? 'Required' : null,
                     ),
                     const SizedBox(height: 12),
-                    TextFormField(
-                      controller: _phoneCtrl,
-                      keyboardType: TextInputType.phone,
-                      decoration: const InputDecoration(labelText: 'Phone'),
-                    ),
                     const SizedBox(height: 14),
                     FilledButton(
                       onPressed: _saving ? null : _save,
