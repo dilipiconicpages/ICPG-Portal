@@ -10,7 +10,9 @@ import '../data/admin_repository.dart';
 import 'admin_crm_screen.dart';
 import 'admin_finance_screen.dart';
 import 'admin_leads_extras_screen.dart';
+import 'admin_marketing_screen.dart';
 import 'admin_operations_screen.dart';
+import 'admin_whatsapp_screen.dart';
 
 final adminDashboardProvider = FutureProvider<StaffDashboardData>((ref) {
   return ref.watch(adminRepositoryProvider).getDashboard();
@@ -242,6 +244,24 @@ class AdminDashboardScreen extends ConsumerWidget {
                         onTap: () => Navigator.of(context).push(
                           MaterialPageRoute<void>(
                             builder: (_) => const AdminOperationsScreen(),
+                          ),
+                        ),
+                      ),
+                      _JumpChip(
+                        icon: Icons.mark_email_read_outlined,
+                        label: 'Email Marketing',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AdminMarketingScreen(),
+                          ),
+                        ),
+                      ),
+                      _JumpChip(
+                        icon: Icons.chat_outlined,
+                        label: 'WhatsApp',
+                        onTap: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const AdminWhatsAppScreen(),
                           ),
                         ),
                       ),

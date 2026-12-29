@@ -402,13 +402,14 @@ class _StaffProjectsListViewState extends ConsumerState<StaffProjectsListView> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
-    final taskView = (user != null && (user.isManager || user.isAdmin))
-        ? 'team_tasks'
-        : 'my_tasks';
     final asyncProjects = ref.watch(staffProjectsProvider);
-    final allTasks = ref
-        .watch(staffTasksProvider((status: null, view: taskView)))
+    final teamTasks = ref
+        .watch(staffTasksProvider((status: null, view: 'team_tasks')))
         .maybeWhen(data: (t) => t, orElse: () => const <TaskModel>[]);
+    final myTasks = ref
+        .watch(staffTasksProvider((status: null, view: 'my_tasks')))
+        .maybeWhen(data: (t) => t, orElse: () => const <TaskModel>[]);
+    final allTasks = teamTasks.isNotEmpty ? teamTasks : myTasks;
 
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(staffProjectsProvider),
@@ -822,68 +823,152 @@ class _StaffProjectDetailScreenState
     final bodyCtrl = TextEditingController();
     final progressCtrl = TextEditingController();
     final formKey = GlobalKey<FormState>();
+    bool saving = false;
+    String? errorMsg;
 
-    final saved = await showDialog<bool>(
+    final saved = await showModalBottomSheet<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Post Progress Update'),
-        content: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Title'),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: bodyCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Update Details'),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: progressCtrl,
-                  keyboardType: TextInputType.number,
-                  decoration: const InputDecoration(
-                    labelText: 'Progress % (optional)',
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            12,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 20,
+          ),
+          child: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      margin: const EdgeInsets.only(bottom: 12),
+                      decoration: BoxDecoration(
+                        color: AppColors.border,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
                   ),
-                ),
-              ],
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Post Progress Update',
+                          style: TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.close, size: 20),
+                        onPressed:
+                            saving ? null : () => Navigator.pop(ctx, false),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  FormErrorBanner(message: errorMsg),
+                  TextFormField(
+                    controller: titleCtrl,
+                    decoration: InputDecoration(
+                      labelText: 'Title *',
+                      hintText: 'e.g. Phase 1 completed',
+                      hintStyle: TextStyle(
+                        color: AppColors.textMuted.withValues(alpha: 0.55),
+                      ),
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                    ),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: bodyCtrl,
+                    maxLines: 3,
+                    decoration: InputDecoration(
+                      labelText: 'Update Details *',
+                      hintText: 'Share milestone progress or blockers...',
+                      hintStyle: TextStyle(
+                        color: AppColors.textMuted.withValues(alpha: 0.55),
+                      ),
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                    ),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  ),
+                  const SizedBox(height: 12),
+                  TextFormField(
+                    controller: progressCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: InputDecoration(
+                      labelText: 'Progress % (optional)',
+                      hintText: 'e.g. 85',
+                      hintStyle: TextStyle(
+                        color: AppColors.textMuted.withValues(alpha: 0.55),
+                      ),
+                      floatingLabelBehavior: FloatingLabelBehavior.always,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          onPressed:
+                              saving ? null : () => Navigator.pop(ctx, false),
+                          child: const Text('Cancel'),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: FilledButton(
+                          onPressed: saving
+                              ? null
+                              : () async {
+                                  if (!formKey.currentState!.validate()) return;
+                                  setSheetState(() {
+                                    saving = true;
+                                    errorMsg = null;
+                                  });
+                                  try {
+                                    await ref
+                                        .read(staffRepositoryProvider)
+                                        .createProjectUpdate(
+                                          widget.projectId,
+                                          title: titleCtrl.text.trim(),
+                                          body: bodyCtrl.text.trim(),
+                                          progress: int.tryParse(
+                                            progressCtrl.text.trim(),
+                                          ),
+                                        );
+                                    if (ctx.mounted) Navigator.pop(ctx, true);
+                                  } catch (e) {
+                                    setSheetState(() {
+                                      saving = false;
+                                      errorMsg = e.toString();
+                                    });
+                                  }
+                                },
+                          child: Text(saving ? 'Posting...' : 'Post'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              try {
-                await ref.read(staffRepositoryProvider).createProjectUpdate(
-                      widget.projectId,
-                      title: titleCtrl.text.trim(),
-                      body: bodyCtrl.text.trim(),
-                      progress: int.tryParse(progressCtrl.text.trim()),
-                    );
-                if (ctx.mounted) Navigator.of(ctx).pop(true);
-              } catch (e) {
-                if (ctx.mounted) {
-                  showAppSnackBar(ctx, e.toString(), isError: true);
-                }
-              }
-            },
-            child: const Text('Post'),
-          ),
-        ],
       ),
     );
 
@@ -1273,11 +1358,6 @@ class _StaffProjectDetailScreenState
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        onPressed: _openPostUpdateDialog,
-        icon: const Icon(Icons.add_comment_outlined),
-        label: const Text('Post Update'),
-      ),
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(staffProjectDetailProvider(widget.projectId));
@@ -1489,18 +1569,41 @@ class _StaffProjectDetailScreenState
                 else
                   ...projectTasks.map(
                     (t) => Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
+                      padding: const EdgeInsets.only(bottom: 10),
                       child: Card(
-                        child: ListTile(
+                        child: InkWell(
+                          borderRadius: BorderRadius.circular(16),
                           onTap: () => context.push('/staff/tasks/${t.id}'),
-                          title: Text(
-                            t.title,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  t.title,
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        'TSK-${t.id.toString().padLeft(5, '0')} • ${t.priority}',
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          color: AppColors.textMuted,
+                                        ),
+                                      ),
+                                    ),
+                                    StatusBadge(status: t.status),
+                                  ],
+                                ),
+                              ],
+                            ),
                           ),
-                          subtitle: Text(
-                            'TSK-${t.id.toString().padLeft(5, '0')} • ${t.priority}',
-                          ),
-                          trailing: StatusBadge(status: t.status),
                         ),
                       ),
                     ),

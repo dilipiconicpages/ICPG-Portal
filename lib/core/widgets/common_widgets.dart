@@ -121,6 +121,7 @@ class StatusBadge extends StatelessWidget {
         s.contains('partial') ||
         s.contains('schedul') ||
         s.contains('follow') ||
+        s.contains('called not picked') ||
         s.contains('half') ||
         s.contains('late')) {
       return AppColors.warning;
@@ -130,6 +131,7 @@ class StatusBadge extends StatelessWidget {
         s.contains('cancel') ||
         s.contains('overdue') ||
         s.contains('lost') ||
+        s.contains('dead') ||
         s.contains('absent') ||
         s == 'high' ||
         s == 'urgent' ||
@@ -142,6 +144,7 @@ class StatusBadge extends StatelessWidget {
     if (s == 'low' ||
         s.contains('leave') ||
         s.contains('sent') ||
+        s.contains('called') ||
         s.contains('open') ||
         s.contains('new')) {
       return AppColors.info;
@@ -624,5 +627,234 @@ String formatDisplayDateTime(String? raw) {
 String formatCurrency(num amount, {String symbol = '₹'}) {
   final formatter = NumberFormat('#,##0.00');
   return '$symbol${formatter.format(amount)}';
+}
+
+class AppPickerOption<T> {
+  const AppPickerOption({
+    required this.value,
+    required this.label,
+    this.subtitle,
+  });
+
+  final T value;
+  final String label;
+  final String? subtitle;
+}
+
+class AppPickerField<T> extends StatelessWidget {
+  const AppPickerField({
+    super.key,
+    required this.options,
+    required this.onSelected,
+    this.value,
+    this.labelText,
+    this.hintText,
+    this.helperText,
+    this.prefixIcon,
+    this.isDense = false,
+    this.searchable = false,
+    this.searchHint = 'Search...',
+  });
+
+  final T? value;
+  final List<AppPickerOption<T>> options;
+  final ValueChanged<T> onSelected;
+  final String? labelText;
+  final String? hintText;
+  final String? helperText;
+  final IconData? prefixIcon;
+  final bool isDense;
+  final bool searchable;
+  final String searchHint;
+
+  @override
+  Widget build(BuildContext context) {
+    AppPickerOption<T>? current;
+    for (final opt in options) {
+      if (opt.value == value) {
+        current = opt;
+        break;
+      }
+    }
+
+    return InkWell(
+      onTap: options.isEmpty
+          ? null
+          : () async {
+              final searchCtrl = TextEditingController();
+              final picked = await showModalBottomSheet<T>(
+                context: context,
+                isScrollControlled: searchable,
+                showDragHandle: true,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+                ),
+                builder: (mCtx) {
+                  if (!searchable) {
+                    return SafeArea(
+                      child: ListView(
+                        shrinkWrap: true,
+                        children: options
+                            .map(
+                              (opt) => ListTile(
+                                title: Text(opt.label),
+                                subtitle: opt.subtitle != null
+                                    ? Text(opt.subtitle!)
+                                    : null,
+                                trailing: opt.value == value
+                                    ? const Icon(
+                                        Icons.check,
+                                        color: AppColors.primary,
+                                      )
+                                    : null,
+                                onTap: () => Navigator.pop(mCtx, opt.value),
+                              ),
+                            )
+                            .toList(),
+                      ),
+                    );
+                  }
+                  return StatefulBuilder(
+                    builder: (mCtx, setPickState) {
+                      final q = searchCtrl.text.trim().toLowerCase();
+                      final filtered = q.isEmpty
+                          ? options
+                          : options
+                              .where(
+                                (o) =>
+                                    o.label.toLowerCase().contains(q) ||
+                                    (o.subtitle ?? '')
+                                        .toLowerCase()
+                                        .contains(q),
+                              )
+                              .toList();
+                      return SizedBox(
+                        height: MediaQuery.of(mCtx).size.height * 0.55,
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: TextField(
+                                controller: searchCtrl,
+                                onChanged: (_) => setPickState(() {}),
+                                decoration: InputDecoration(
+                                  hintText: searchHint,
+                                  prefixIcon: const Icon(Icons.search, size: 18),
+                                  isDense: true,
+                                ),
+                              ),
+                            ),
+                            Expanded(
+                              child: ListView.builder(
+                                itemCount: filtered.length,
+                                itemBuilder: (_, idx) {
+                                  final opt = filtered[idx];
+                                  return ListTile(
+                                    title: Text(opt.label),
+                                    subtitle: opt.subtitle != null
+                                        ? Text(opt.subtitle!)
+                                        : null,
+                                    trailing: opt.value == value
+                                        ? const Icon(
+                                            Icons.check,
+                                            color: AppColors.primary,
+                                          )
+                                        : null,
+                                    onTap: () =>
+                                        Navigator.pop(mCtx, opt.value),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
+                  );
+                },
+              );
+              if (picked != null) onSelected(picked);
+            },
+      child: InputDecorator(
+        decoration: InputDecoration(
+          labelText: labelText,
+          helperText: helperText,
+          helperMaxLines: 2,
+          isDense: isDense,
+          prefixIcon: prefixIcon != null ? Icon(prefixIcon, size: 18) : null,
+          suffixIcon: const Icon(Icons.keyboard_arrow_down, size: 20),
+          suffixIconConstraints:
+              const BoxConstraints(minWidth: 32, minHeight: 32),
+        ),
+        child: Text(
+          current?.label ?? hintText ?? '',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            color: current == null ? AppColors.textMuted : AppColors.textPrimary,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class StickyFormBottomBar extends StatelessWidget {
+  const StickyFormBottomBar({
+    super.key,
+    required this.submitLabel,
+    required this.onSubmit,
+    this.onCancel,
+    this.cancelLabel = 'Cancel',
+    this.loading = false,
+  });
+
+  final String submitLabel;
+  final String cancelLabel;
+  final VoidCallback? onSubmit;
+  final VoidCallback? onCancel;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: Colors.white,
+        border: Border(top: BorderSide(color: AppColors.border)),
+      ),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            Expanded(
+              child: OutlinedButton(
+                onPressed: loading
+                    ? null
+                    : (onCancel ?? () => Navigator.of(context).pop(false)),
+                child: Text(cancelLabel),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: FilledButton(
+                onPressed: loading ? null : onSubmit,
+                child: loading
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Text(submitLabel),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 

@@ -155,7 +155,18 @@ class UserModel {
       designation: asNullableString(userMap['designation']),
       department: asNullableString(userMap['department']),
       permissions: perms,
-      isManager: asBool(userMap['is_manager'] ?? json['is_manager']),
+      isManager: asBool(userMap['is_manager'] ?? json['is_manager']) ||
+          resolvedRole.toLowerCase() == 'manager' ||
+          (asNullableString(userMap['designation']) ?? '')
+              .toLowerCase()
+              .contains('manager') ||
+          perms.any(
+            (p) =>
+                p == 'team.view' ||
+                p == 'leaves.approve' ||
+                p == 'projects.create' ||
+                p == 'projects.manage',
+          ),
       isSales: asBool(userMap['is_sales'] ?? json['is_sales']),
       isHr: asBool(userMap['is_hr'] ?? json['is_hr']),
       onboardingComplete: resolvedOnboarding,

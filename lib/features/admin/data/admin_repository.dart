@@ -16,6 +16,10 @@ final adminLookupsProvider = FutureProvider<AdminLookups>((ref) {
   return ref.watch(adminRepositoryProvider).getLookups();
 });
 
+final adminServicePackagesProvider = FutureProvider<List<LookupOption>>((ref) {
+  return ref.watch(adminRepositoryProvider).getServicePackages();
+});
+
 class AdminRepository {
   AdminRepository(this._apiClient);
 
@@ -25,6 +29,25 @@ class AdminRepository {
   Future<AdminLookups> getLookups() async {
     final data = await _apiClient.get(ApiEndpoints.adminLookups);
     return AdminLookups.fromJson(asMap(data));
+  }
+
+  Future<List<LookupOption>> getServicePackages() async {
+    try {
+      final data = await _apiClient.get(ApiEndpoints.adminLookupsServices);
+      final list = extractMapList(
+        data,
+        keys: const [
+          'services',
+          'service_packages',
+          'packages',
+          'items',
+          'data',
+        ],
+      ).map(LookupOption.fromJson).toList();
+      if (list.isNotEmpty) return list;
+    } catch (_) {}
+    final lookups = await getLookups();
+    return lookups.services;
   }
 
   Future<StaffDashboardData> getDashboard() async {
@@ -39,14 +62,30 @@ class AdminRepository {
 
   // Leads
   Future<List<LeadModel>> getLeads({String? status}) async {
-    final data = await _apiClient.get(
-      ApiEndpoints.adminLeads,
-      queryParameters: {'status': ?status},
-    );
-    return extractMapList(
-      data,
-      keys: const ['leads', 'items', 'data'],
-    ).map(LeadModel.fromJson).toList();
+    final all = <LeadModel>[];
+    var page = 1;
+    while (true) {
+      final data = await _apiClient.get(
+        ApiEndpoints.adminLeads,
+        queryParameters: {
+          'page': page,
+          'per_page': 100,
+          'status': ?status,
+        },
+      );
+      final items = extractMapList(
+        data,
+        keys: const ['leads', 'items', 'data'],
+      ).map(LeadModel.fromJson).toList();
+      all.addAll(items);
+
+      final map = asMap(data);
+      final pagination = asMap(map['pagination']);
+      final hasMore = pagination['has_more'] == true;
+      if (!hasMore || items.isEmpty) break;
+      page++;
+    }
+    return all;
   }
 
   Future<Map<String, dynamic>> getLeadStats() async {
@@ -66,6 +105,7 @@ class AdminRepository {
     String? phone,
     String? company,
     String? source,
+    String? status,
     double? estimatedValue,
   }) =>
       _apiClient.post(
@@ -76,6 +116,7 @@ class AdminRepository {
           if (phone != null && phone.isNotEmpty) 'phone': phone,
           if (company != null && company.isNotEmpty) 'company': company,
           if (source != null && source.isNotEmpty) 'source': source,
+          if (status != null && status.isNotEmpty) 'status': status,
           'estimated_value': ?estimatedValue,
         },
       );
@@ -296,6 +337,15 @@ class AdminRepository {
     String? email,
     String? phone,
     String? address,
+    String? industry,
+    double? mrr,
+    List<String>? brands,
+    String? designatedPerson,
+    String? status,
+    String? projectName,
+    List<int>? serviceIds,
+    double? dealValue,
+    double? paymentBookedNow,
   }) =>
       _apiClient.post(
         ApiEndpoints.adminCustomers,
@@ -306,6 +356,24 @@ class AdminRepository {
           if (email != null && email.isNotEmpty) 'email': email,
           if (phone != null && phone.isNotEmpty) 'phone': phone,
           if (address != null && address.isNotEmpty) 'address': address,
+          if (industry != null && industry.isNotEmpty) 'industry': industry,
+          if (mrr != null && mrr > 0) ...{
+            'mrr': mrr,
+            'monthly_mrr': mrr,
+          },
+          if (brands != null && brands.isNotEmpty) 'brands': brands,
+          if (designatedPerson != null && designatedPerson.isNotEmpty)
+            'designated_person': designatedPerson,
+          if (status != null && status.isNotEmpty) 'status': status,
+          if (projectName != null && projectName.isNotEmpty)
+            'project_name': projectName,
+          if (serviceIds != null && serviceIds.isNotEmpty)
+            'service_ids': serviceIds,
+          if (dealValue != null && dealValue > 0) 'deal_value': dealValue,
+          if (paymentBookedNow != null && paymentBookedNow > 0) ...{
+            'payment_booked': paymentBookedNow,
+            'payment_booked_now': paymentBookedNow,
+          },
         },
       );
 
@@ -337,7 +405,13 @@ class AdminRepository {
 
   Future<void> createProject({
     required String name,
+    String projectType = 'in_house',
     int? customerId,
+    double? dealValue,
+    String? department,
+    int? leadId,
+    String? startDate,
+    String? accentColor,
     String? status,
     String? description,
     String? deadline,
@@ -347,7 +421,20 @@ class AdminRepository {
         data: {
           'title': name,
           'name': name,
+          'project_type': projectType,
+          'type': projectType,
           'customer_id': ?customerId,
+          if (dealValue != null && dealValue > 0) 'deal_value': dealValue,
+          if (department != null && department.isNotEmpty)
+            'department': department,
+          'lead_id': ?leadId,
+          'project_lead_id': ?leadId,
+          if (startDate != null && startDate.isNotEmpty)
+            'start_date': startDate,
+          if (accentColor != null && accentColor.isNotEmpty) ...{
+            'accent_color': accentColor,
+            'color': accentColor,
+          },
           'status': ?status,
           if (description != null && description.isNotEmpty)
             'description': description,
@@ -501,17 +588,50 @@ class AdminRepository {
   Future<void> createInvoice({
     required int customerId,
     required double total,
+    int? projectId,
+    String? customerBrand,
+    String? issueDate,
     String? dueDate,
+    String? paymentTerms,
+    String? status,
     String? notes,
+    bool isRecurring = false,
+    String? recurringFrequency,
+    double? subtotal,
+    double? taxAmount,
+    double? discountAmount,
+    List<Map<String, dynamic>>? items,
   }) =>
       _apiClient.post(
         ApiEndpoints.adminInvoices,
         data: {
           'customer_id': customerId,
+          if (projectId != null) 'project_id': projectId,
+          if (customerBrand != null && customerBrand.isNotEmpty) ...{
+            'customer_brand': customerBrand,
+            'brand_name': customerBrand,
+          },
           'total': total,
           'total_amount': total,
+          if (subtotal != null) 'subtotal': subtotal,
+          if (taxAmount != null) 'tax_amount': taxAmount,
+          if (discountAmount != null) 'discount_amount': discountAmount,
+          if (issueDate != null && issueDate.isNotEmpty) ...{
+            'invoice_date': issueDate,
+            'issue_date': issueDate,
+          },
           if (dueDate != null && dueDate.isNotEmpty) 'due_date': dueDate,
+          if (paymentTerms != null && paymentTerms.isNotEmpty)
+            'payment_terms': paymentTerms,
+          if (status != null && status.isNotEmpty) 'status': status,
           if (notes != null && notes.isNotEmpty) 'notes': notes,
+          if (isRecurring) ...{
+            'is_recurring': true,
+            'create_as_recurring': true,
+            if (recurringFrequency != null && recurringFrequency.isNotEmpty)
+              'frequency': recurringFrequency,
+          },
+          if (items != null && items.isNotEmpty) 'items': items,
         },
       );
 

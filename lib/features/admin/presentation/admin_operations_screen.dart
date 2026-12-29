@@ -11,6 +11,7 @@ import '../../staff/domain/staff_models.dart';
 import '../../staff/presentation/staff_shell.dart';
 import '../../staff/presentation/staff_tasks_screen.dart';
 import '../data/admin_repository.dart';
+import '../domain/admin_models.dart';
 import 'admin_task_pool_screen.dart';
 
 final adminProjectsProvider = FutureProvider<List<ProjectModel>>((ref) {
@@ -96,486 +97,9 @@ class _AdminOperationsScreenState extends ConsumerState<AdminOperationsScreen>
   }
 
   Future<void> _openCreateProject(BuildContext context, WidgetRef ref) async {
-    final formKey = GlobalKey<FormState>();
-    final nameCtrl = TextEditingController();
-    final clientCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final lookups = ref.read(adminLookupsProvider).asData?.value;
-    int? leadId;
-    String accentColor = 'indigo';
-    String? department;
-    DateTime? startDate;
-    DateTime? dueDate;
-
-    String fmtDate(DateTime d) =>
-        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-    final created = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Consumer(
-        builder: (ctx, modalRef, _) {
-          final lookups = modalRef.watch(adminLookupsProvider).asData?.value;
-          return StatefulBuilder(
-            builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            20,
-            20,
-            MediaQuery.of(ctx).viewInsets.bottom + 20,
-          ),
-          child: Form(
-            key: formKey,
-            child: SingleChildScrollView(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Row(
-                    children: [
-                      const Expanded(
-                        child: Text(
-                          'New Project',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ),
-                      IconButton(
-                        icon: const Icon(Icons.close),
-                        onPressed: () => Navigator.of(ctx).pop(false),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 8),
-                  TextFormField(
-                    controller: nameCtrl,
-                    decoration: const InputDecoration(
-                      labelText: 'Project title *',
-                      hintText: 'e.g. Apex Diagnostics — SEO & Website',
-                    ),
-                    validator: (v) =>
-                        (v == null || v.trim().isEmpty) ? 'Required' : null,
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: TextFormField(
-                          controller: clientCtrl,
-                          decoration: const InputDecoration(
-                            labelText: 'Client / POC',
-                            hintText: 'Optional client ...',
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: DropdownButtonFormField<String>(
-                          value: accentColor,
-                          decoration: const InputDecoration(
-                            labelText: 'Accent color',
-                          ),
-                          items: const [
-                            'indigo',
-                            'violet',
-                            'emerald',
-                            'amber',
-                            'rose',
-                            'sky',
-                          ]
-                              .map(
-                                (c) => DropdownMenuItem(
-                                  value: c,
-                                  child: Text(c),
-                                ),
-                              )
-                              .toList(),
-                          onChanged: (v) {
-                            if (v != null) {
-                              setSheetState(() => accentColor = v);
-                            }
-                          },
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: InkWell(
-                          onTap: () async {
-                            final picked = await showDatePicker(
-                              context: ctx,
-                              initialDate: startDate ?? DateTime.now(),
-                              firstDate: DateTime(2020),
-                              lastDate: DateTime(2035),
-                            );
-                            if (picked != null) {
-                              setSheetState(() => startDate = picked);
-                            }
-                          },
-                          child: InputDecorator(
-                            decoration: const InputDecoration(
-                              labelText: 'Start date',
-                              suffixIcon: Icon(Icons.calendar_today, size: 16),
-                            ),
-                            child: Text(
-                              startDate != null
-                                  ? fmtDate(startDate!)
-                                  : 'mm/dd/yyyy',
-                            ),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: InkWell(
-                          onTap: () async {
-                            final picked = await showDatePicker(
-                              context: ctx,
-                              initialDate: dueDate ?? DateTime.now(),
-                              firstDate: DateTime(2020),
-                              lastDate: DateTime(2035),
-                            );
-                            if (picked != null) {
-                              setSheetState(() => dueDate = picked);
-                            }
-                          },
-                          child: InputDecorator(
-                            decoration: const InputDecoration(
-                              labelText: 'Due date',
-                              suffixIcon: Icon(Icons.calendar_today, size: 16),
-                            ),
-                            child: Text(
-                              dueDate != null
-                                  ? fmtDate(dueDate!)
-                                  : 'mm/dd/yyyy',
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  InkWell(
-                    onTap: () async {
-                      final searchCtrl = TextEditingController();
-                      final picked = await showModalBottomSheet<int?>(
-                        context: ctx,
-                        isScrollControlled: true,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(20),
-                          ),
-                        ),
-                        builder: (pCtx) => Consumer(
-                          builder: (pCtx, pRef, _) => StatefulBuilder(
-                            builder: (pCtx, setPickState) {
-                              final team = pRef
-                                  .watch(_adminProjectLeadsProvider)
-                                  .maybeWhen(
-                                    data: (m) => m,
-                                    orElse: () =>
-                                        const <Map<String, dynamic>>[],
-                                  );
-                              final q = searchCtrl.text.trim().toLowerCase();
-                              final filtered = q.isEmpty
-                                  ? team
-                                  : team
-                                      .where(
-                                        (s) => (s['name'] ?? '')
-                                            .toString()
-                                            .toLowerCase()
-                                            .contains(q),
-                                      )
-                                      .toList();
-                              return SizedBox(
-                                height: MediaQuery.of(pCtx).size.height * 0.55,
-                                child: Column(
-                                  children: [
-                                    Padding(
-                                      padding: const EdgeInsets.fromLTRB(
-                                        16,
-                                        16,
-                                        16,
-                                        8,
-                                      ),
-                                      child: TextField(
-                                        controller: searchCtrl,
-                                        onChanged: (_) => setPickState(() {}),
-                                        decoration: const InputDecoration(
-                                          hintText: 'Search project lead...',
-                                          prefixIcon: Icon(
-                                            Icons.search,
-                                            size: 18,
-                                          ),
-                                          isDense: true,
-                                        ),
-                                      ),
-                                    ),
-                                    Expanded(
-                                      child: ListView(
-                                        children: [
-                                          ListTile(
-                                            leading: const CircleAvatar(
-                                              radius: 16,
-                                              child: Icon(
-                                                Icons.person_off_outlined,
-                                                size: 16,
-                                              ),
-                                            ),
-                                            title: const Text('Unassigned'),
-                                            onTap: () =>
-                                                Navigator.pop(pCtx, -1),
-                                          ),
-                                          ...filtered.map((s) {
-                                            final id =
-                                                (s['id'] as num?)?.toInt() ?? 0;
-                                            final name =
-                                                (s['name'] ?? 'Member')
-                                                    .toString();
-                                            final dept =
-                                                (s['department'] ?? '')
-                                                    .toString()
-                                                    .trim();
-                                            final deptLabel = dept.isEmpty
-                                                ? ''
-                                                : dept
-                                                    .split(' ')
-                                                    .where((w) => w.isNotEmpty)
-                                                    .map(
-                                                      (w) =>
-                                                          w[0].toUpperCase() +
-                                                          w.substring(1),
-                                                    )
-                                                    .join(' ');
-                                            final avatar = (s['avatar_url'] ??
-                                                    s['avatar'] ??
-                                                    '')
-                                                .toString();
-                                            return ListTile(
-                                              leading: CircleAvatar(
-                                                radius: 16,
-                                                backgroundImage:
-                                                    avatar.isNotEmpty
-                                                        ? CachedNetworkImageProvider(
-                                                            Env.resolveUrl(
-                                                              avatar,
-                                                            ),
-                                                          )
-                                                        : null,
-                                                child: avatar.isNotEmpty
-                                                    ? null
-                                                    : Text(
-                                                        name.isNotEmpty
-                                                            ? name[0]
-                                                                .toUpperCase()
-                                                            : 'U',
-                                                      ),
-                                              ),
-                                              title: Text(name),
-                                              subtitle: deptLabel.isNotEmpty
-                                                  ? Text(deptLabel)
-                                                  : null,
-                                              onTap: () =>
-                                                  Navigator.pop(pCtx, id),
-                                            );
-                                          }),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                      );
-                      Future.delayed(
-                        const Duration(milliseconds: 300),
-                        searchCtrl.dispose,
-                      );
-                      if (picked != null) {
-                        setSheetState(
-                          () => leadId = picked == -1 ? null : picked,
-                        );
-                      }
-                    },
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Project Lead',
-                        suffixIcon: Icon(Icons.arrow_drop_down),
-                      ),
-                      child: Text(
-                        leadId == null
-                            ? 'Unassigned'
-                            : (lookups?.staff
-                                    .where((s) => s.id == leadId)
-                                    .firstOrNull
-                                    ?.name ??
-                                'Unassigned'),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  InkWell(
-                    onTap: () async {
-                      const depts = [
-                        (null, 'All / Cross-department'),
-                        ('accounting & legal', 'Accounting & Legal'),
-                        ('development', 'Development'),
-                        ('e-commerce', 'E-Commerce'),
-                        ('hr', 'Hr'),
-                        ('marketing', 'Marketing'),
-                        ('performance', 'Performance'),
-                        ('sales', 'Sales'),
-                      ];
-                      final searchCtrl = TextEditingController();
-                      final picked = await showModalBottomSheet<String?>(
-                        context: ctx,
-                        isScrollControlled: true,
-                        shape: const RoundedRectangleBorder(
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(20),
-                          ),
-                        ),
-                        builder: (pCtx) => StatefulBuilder(
-                          builder: (pCtx, setPickState) {
-                            final q = searchCtrl.text.trim().toLowerCase();
-                            final filtered = q.isEmpty
-                                ? depts
-                                : depts
-                                    .where(
-                                      (d) => d.$2.toLowerCase().contains(q),
-                                    )
-                                    .toList();
-                            return SizedBox(
-                              height: MediaQuery.of(pCtx).size.height * 0.5,
-                              child: Column(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.fromLTRB(
-                                      16,
-                                      16,
-                                      16,
-                                      8,
-                                    ),
-                                    child: TextField(
-                                      controller: searchCtrl,
-                                      onChanged: (_) => setPickState(() {}),
-                                      decoration: const InputDecoration(
-                                        hintText: 'Search department...',
-                                        prefixIcon: Icon(Icons.search, size: 18),
-                                        isDense: true,
-                                      ),
-                                    ),
-                                  ),
-                                  Expanded(
-                                    child: ListView(
-                                      children: filtered
-                                          .map(
-                                            (d) => ListTile(
-                                              title: Text(d.$2),
-                                              onTap: () => Navigator.pop(
-                                                pCtx,
-                                                d.$1 ?? '__all__',
-                                              ),
-                                            ),
-                                          )
-                                          .toList(),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            );
-                          },
-                        ),
-                      );
-                      Future.delayed(
-                        const Duration(milliseconds: 300),
-                        searchCtrl.dispose,
-                      );
-                      if (picked != null) {
-                        setSheetState(
-                          () =>
-                              department = picked == '__all__' ? null : picked,
-                        );
-                      }
-                    },
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Department',
-                        suffixIcon: Icon(Icons.arrow_drop_down),
-                      ),
-                      child: Text(
-                        department == null
-                            ? 'All / Cross-department'
-                            : department!,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 10),
-                  TextFormField(
-                    controller: descCtrl,
-                    maxLines: 3,
-                    decoration: const InputDecoration(
-                      labelText: "What we're delivering (Description)",
-                      hintText: 'Scope, key deliverables, or client notes...',
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: OutlinedButton(
-                          onPressed: () => Navigator.of(ctx).pop(false),
-                          child: const Text('Cancel'),
-                        ),
-                      ),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: () async {
-                            if (!formKey.currentState!.validate()) return;
-                            try {
-                              await ref
-                                  .read(adminRepositoryProvider)
-                                  .createProject(
-                                    name: nameCtrl.text.trim(),
-                                    description: descCtrl.text.trim(),
-                                    deadline: dueDate != null
-                                        ? fmtDate(dueDate!)
-                                        : null,
-                                  );
-                              if (ctx.mounted) Navigator.of(ctx).pop(true);
-                            } catch (e) {
-                              if (ctx.mounted) {
-                                showAppSnackBar(
-                                  ctx,
-                                  e.toString(),
-                                  isError: true,
-                                );
-                              }
-                            }
-                          },
-                          child: const Text('Create project'),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-          );
-        },
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => const AdminCreateProjectScreen(),
       ),
     );
     if (created == true) {
@@ -585,470 +109,14 @@ class _AdminOperationsScreenState extends ConsumerState<AdminOperationsScreen>
   }
 
   Future<void> _openCreateTask(BuildContext context, WidgetRef ref) async {
-    final formKey = GlobalKey<FormState>();
-    final titleCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    final outcomesCtrl = TextEditingController();
-    final notesCtrl = TextEditingController();
-    int? projectId;
-    int? assigneeId;
-    String priority = 'medium';
-    DateTime? startDate;
-    DateTime? dueDate;
-    bool requiresReview = false;
-
-    String fmtDate(DateTime d) =>
-        '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
-    final created = await showModalBottomSheet<bool>(
-      context: context,
-      isScrollControlled: true,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Consumer(
-        builder: (ctx, modalRef, _) {
-          final projects =
-              modalRef.watch(adminProjectsProvider).asData?.value ?? const [];
-          final staff = modalRef
-                  .watch(_adminProjectLeadsProvider)
-                  .asData
-                  ?.value ??
-              const [];
-          return StatefulBuilder(
-            builder: (ctx, setSheetState) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const Text(
-                  'New Task',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 14),
-                TextFormField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Title *',
-                    hintText: 'e.g. Prepare Q3 campaign deck',
-                  ),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: priority,
-                  decoration: const InputDecoration(labelText: 'Priority'),
-                  items: const [
-                    DropdownMenuItem(value: 'low', child: Text('Low')),
-                    DropdownMenuItem(value: 'medium', child: Text('Medium')),
-                    DropdownMenuItem(value: 'high', child: Text('High')),
-                    DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
-                  ],
-                  onChanged: (v) => priority = v ?? 'medium',
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: descCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: 'Description',
-                    hintText: 'Background and instructions...',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: outcomesCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: 'Expected outcomes',
-                    hintText: 'What must be true for this task to be done?',
-                  ),
-                ),
-                const SizedBox(height: 10),
-                InkWell(
-                  onTap: () async {
-                    final searchCtrl = TextEditingController();
-                    final picked = await showModalBottomSheet<int?>(
-                      context: ctx,
-                      isScrollControlled: true,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(20),
-                        ),
-                      ),
-                      builder: (pCtx) => StatefulBuilder(
-                        builder: (pCtx, setPickState) {
-                          final q = searchCtrl.text.trim().toLowerCase();
-                          final filtered = q.isEmpty
-                              ? projects
-                              : projects
-                                  .where(
-                                    (p) => p.name.toLowerCase().contains(q),
-                                  )
-                                  .toList();
-                          return SizedBox(
-                            height: MediaQuery.of(pCtx).size.height * 0.55,
-                            child: Column(
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    16,
-                                    16,
-                                    8,
-                                  ),
-                                  child: TextField(
-                                    controller: searchCtrl,
-                                    onChanged: (_) => setPickState(() {}),
-                                    decoration: const InputDecoration(
-                                      hintText: 'Search project...',
-                                      prefixIcon: Icon(Icons.search, size: 18),
-                                      isDense: true,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: ListView(
-                                    children: [
-                                      ListTile(
-                                        leading: const CircleAvatar(
-                                          radius: 16,
-                                          child: Icon(
-                                            Icons.folder_off_outlined,
-                                            size: 16,
-                                          ),
-                                        ),
-                                        title: const Text('No project'),
-                                        onTap: () => Navigator.pop(pCtx, -1),
-                                      ),
-                                      ...filtered.map(
-                                        (p) => ListTile(
-                                          leading: const CircleAvatar(
-                                            radius: 16,
-                                            child: Icon(
-                                              Icons.folder_outlined,
-                                              size: 16,
-                                            ),
-                                          ),
-                                          title: Text(p.name),
-                                          subtitle: (p.customerName ?? '')
-                                                  .isNotEmpty
-                                              ? Text(p.customerName!)
-                                              : null,
-                                          onTap: () =>
-                                              Navigator.pop(pCtx, p.id),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    );
-                    Future.delayed(
-                      const Duration(milliseconds: 300),
-                      searchCtrl.dispose,
-                    );
-                    if (picked != null) {
-                      setSheetState(
-                        () => projectId = picked == -1 ? null : picked,
-                      );
-                    }
-                  },
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Project',
-                      suffixIcon: Icon(Icons.arrow_drop_down),
-                    ),
-                    child: Text(
-                      projectId == null
-                          ? 'No project'
-                          : (projects
-                                  .where((p) => p.id == projectId)
-                                  .firstOrNull
-                                  ?.name ??
-                              'No project'),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final picked = await showDatePicker(
-                            context: ctx,
-                            initialDate: startDate ?? DateTime.now(),
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2035),
-                          );
-                          if (picked != null) {
-                            setSheetState(() => startDate = picked);
-                          }
-                        },
-                        child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Start date',
-                            suffixIcon: Icon(Icons.calendar_today, size: 16),
-                          ),
-                          child: Text(
-                            startDate != null
-                                ? fmtDate(startDate!)
-                                : 'mm/dd/yyyy',
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () async {
-                          final picked = await showDatePicker(
-                            context: ctx,
-                            initialDate: dueDate ?? DateTime.now(),
-                            firstDate: DateTime(2020),
-                            lastDate: DateTime(2035),
-                          );
-                          if (picked != null) {
-                            setSheetState(() => dueDate = picked);
-                          }
-                        },
-                        child: InputDecorator(
-                          decoration: const InputDecoration(
-                            labelText: 'Due date',
-                            suffixIcon: Icon(Icons.calendar_today, size: 16),
-                          ),
-                          child: Text(
-                            dueDate != null
-                                ? fmtDate(dueDate!)
-                                : 'mm/dd/yyyy',
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                InkWell(
-                  onTap: () async {
-                    final searchCtrl = TextEditingController();
-                    final picked = await showModalBottomSheet<int?>(
-                      context: ctx,
-                      isScrollControlled: true,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius: BorderRadius.vertical(
-                          top: Radius.circular(20),
-                        ),
-                      ),
-                      builder: (pCtx) => StatefulBuilder(
-                        builder: (pCtx, setPickState) {
-                          final q = searchCtrl.text.trim().toLowerCase();
-                          final filtered = q.isEmpty
-                              ? staff
-                              : staff
-                                  .where(
-                                    (s) => (s['name'] ?? '')
-                                        .toString()
-                                        .toLowerCase()
-                                        .contains(q),
-                                  )
-                                  .toList();
-                          return SizedBox(
-                            height: MediaQuery.of(pCtx).size.height * 0.55,
-                            child: Column(
-                              children: [
-                                Padding(
-                                  padding: const EdgeInsets.fromLTRB(
-                                    16,
-                                    16,
-                                    16,
-                                    8,
-                                  ),
-                                  child: TextField(
-                                    controller: searchCtrl,
-                                    onChanged: (_) => setPickState(() {}),
-                                    decoration: const InputDecoration(
-                                      hintText: 'Search assignee...',
-                                      prefixIcon: Icon(Icons.search, size: 18),
-                                      isDense: true,
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: ListView(
-                                    children: [
-                                      ListTile(
-                                        leading: const CircleAvatar(
-                                          radius: 16,
-                                          child: Icon(
-                                            Icons.person_outline,
-                                            size: 16,
-                                          ),
-                                        ),
-                                        title: const Text('Me (default)'),
-                                        onTap: () => Navigator.pop(pCtx, -1),
-                                      ),
-                                      ...filtered.map((s) {
-                                        final id =
-                                            (s['id'] as num?)?.toInt() ?? 0;
-                                        final name =
-                                            (s['name'] ?? 'Member').toString();
-                                        final dept = (s['department'] ?? '')
-                                            .toString()
-                                            .trim();
-                                        final deptLabel = dept.isEmpty
-                                            ? ''
-                                            : dept
-                                                .split(' ')
-                                                .where((w) => w.isNotEmpty)
-                                                .map(
-                                                  (w) =>
-                                                      w[0].toUpperCase() +
-                                                      w.substring(1),
-                                                )
-                                                .join(' ');
-                                        final avatar = (s['avatar_url'] ??
-                                                s['avatar'] ??
-                                                '')
-                                            .toString();
-                                        return ListTile(
-                                          leading: CircleAvatar(
-                                            radius: 16,
-                                            backgroundImage: avatar.isNotEmpty
-                                                ? CachedNetworkImageProvider(
-                                                    Env.resolveUrl(avatar),
-                                                  )
-                                                : null,
-                                            child: avatar.isNotEmpty
-                                                ? null
-                                                : Text(
-                                                    name.isNotEmpty
-                                                        ? name[0].toUpperCase()
-                                                        : 'U',
-                                                  ),
-                                          ),
-                                          title: Text(name),
-                                          subtitle: deptLabel.isNotEmpty
-                                              ? Text(deptLabel)
-                                              : null,
-                                          onTap: () => Navigator.pop(pCtx, id),
-                                        );
-                                      }),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          );
-                        },
-                      ),
-                    );
-                    Future.delayed(
-                      const Duration(milliseconds: 300),
-                      searchCtrl.dispose,
-                    );
-                    if (picked != null) {
-                      setSheetState(
-                        () => assigneeId = picked == -1 ? null : picked,
-                      );
-                    }
-                  },
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      labelText: 'Assign to',
-                      suffixIcon: Icon(Icons.arrow_drop_down),
-                    ),
-                    child: Text(
-                      assigneeId == null
-                          ? 'Me (default)'
-                          : (staff
-                                  .where(
-                                    (s) =>
-                                        (s['id'] as num?)?.toInt() ==
-                                        assigneeId,
-                                  )
-                                  .firstOrNull?['name']
-                                  ?.toString() ??
-                              'Me (default)'),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                CheckboxListTile(
-                  contentPadding: EdgeInsets.zero,
-                  title: const Text(
-                    'Requires review before completion',
-                    style: TextStyle(fontSize: 13),
-                  ),
-                  value: requiresReview,
-                  onChanged: (v) =>
-                      setSheetState(() => requiresReview = v ?? false),
-                ),
-                TextFormField(
-                  controller: notesCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Assignment notes',
-                    hintText: 'Context for the assignee',
-                  ),
-                ),
-                const SizedBox(height: 16),
-                Row(
-                  children: [
-                    Expanded(
-                      child: OutlinedButton(
-                        onPressed: () => Navigator.of(ctx).pop(false),
-                        child: const Text('Cancel'),
-                      ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: FilledButton(
-                        onPressed: () async {
-                          if (!formKey.currentState!.validate()) return;
-                          try {
-                            await ref.read(adminRepositoryProvider).createTask(
-                                  title: titleCtrl.text.trim(),
-                                  projectId: projectId,
-                                  assigneeId: assigneeId,
-                                  priority: priority,
-                                  description: descCtrl.text.trim(),
-                                );
-                            if (ctx.mounted) Navigator.of(ctx).pop(true);
-                          } catch (e) {
-                            if (ctx.mounted) {
-                              showAppSnackBar(ctx, e.toString(), isError: true);
-                            }
-                          }
-                        },
-                        child: const Text('Create task'),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ),
-          ),
-          );
-        },
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => const StaffCreateTaskScreen(isAdmin: true),
       ),
     );
-    if (created == true) ref.invalidate(adminTasksProvider);
+    if (created == true) {
+      ref.invalidate(adminTasksProvider);
+    }
   }
 }
 
@@ -1074,6 +142,7 @@ class _AdminProjectsTabState extends ConsumerState<_AdminProjectsTab> {
   @override
   Widget build(BuildContext context) {
     final asyncProjects = ref.watch(adminProjectsProvider);
+    final allTasks = ref.watch(adminTasksProvider).asData?.value ?? const [];
     return RefreshIndicator(
       onRefresh: () async => ref.invalidate(adminProjectsProvider),
       child: asyncProjects.when(
@@ -1083,13 +152,26 @@ class _AdminProjectsTabState extends ConsumerState<_AdminProjectsTab> {
           onRetry: () => ref.invalidate(adminProjectsProvider),
         ),
         data: (projects) {
-          final activeCount = projects
-              .where((p) => p.status.toLowerCase() != 'completed' && p.status.toLowerCase() != 'archived')
+          String effectiveStatus(ProjectModel p) {
+            final s = p.status.toLowerCase();
+            if (s == 'archived') return 'archived';
+            if (s == 'completed' ||
+                (p.tasksTotal > 0 && p.tasksCompleted >= p.tasksTotal)) {
+              return 'completed';
+            }
+            return s;
+          }
+
+          final activeCount = projects.where((p) {
+            final s = effectiveStatus(p);
+            return s != 'completed' && s != 'archived';
+          }).length;
+          final completedCount = projects
+              .where((p) => effectiveStatus(p) == 'completed')
               .length;
-          final completedCount =
-              projects.where((p) => p.status.toLowerCase() == 'completed').length;
-          final archivedCount =
-              projects.where((p) => p.status.toLowerCase() == 'archived').length;
+          final archivedCount = projects
+              .where((p) => effectiveStatus(p) == 'archived')
+              .length;
 
           final departments = projects
               .map((p) => (p.department ?? '').trim())
@@ -1099,7 +181,7 @@ class _AdminProjectsTabState extends ConsumerState<_AdminProjectsTab> {
             ..sort();
 
           final filtered = projects.where((p) {
-            final s = p.status.toLowerCase();
+            final s = effectiveStatus(p);
             if (_statusFilter == 'active' &&
                 (s == 'completed' || s == 'archived')) {
               return false;
@@ -1212,22 +294,59 @@ class _AdminProjectsTabState extends ConsumerState<_AdminProjectsTab> {
               ),
               if (departments.isNotEmpty) ...[
                 const SizedBox(height: 8),
-                DropdownButtonFormField<String>(
-                  value: _departmentFilter,
-                  isDense: true,
-                  decoration: const InputDecoration(isDense: true),
-                  items: [
-                    const DropdownMenuItem(
-                      value: 'all',
-                      child: Text('All departments'),
-                    ),
-                    ...departments.map(
-                      (d) => DropdownMenuItem(value: d, child: Text(d)),
-                    ),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setState(() => _departmentFilter = v);
+                InkWell(
+                  onTap: () async {
+                    final picked = await showModalBottomSheet<String>(
+                      context: context,
+                      shape: const RoundedRectangleBorder(
+                        borderRadius:
+                            BorderRadius.vertical(top: Radius.circular(20)),
+                      ),
+                      builder: (mCtx) => SafeArea(
+                        child: ListView(
+                          shrinkWrap: true,
+                          children: [
+                            ListTile(
+                              title: const Text('All departments'),
+                              trailing: _departmentFilter == 'all'
+                                  ? const Icon(
+                                      Icons.check,
+                                      color: AppColors.primary,
+                                    )
+                                  : null,
+                              onTap: () => Navigator.pop(mCtx, 'all'),
+                            ),
+                            ...departments.map(
+                              (d) => ListTile(
+                                title: Text(d),
+                                trailing: _departmentFilter == d
+                                    ? const Icon(
+                                        Icons.check,
+                                        color: AppColors.primary,
+                                      )
+                                    : null,
+                                onTap: () => Navigator.pop(mCtx, d),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                    if (picked != null && mounted) {
+                      setState(() => _departmentFilter = picked);
+                    }
                   },
+                  child: InputDecorator(
+                    decoration: const InputDecoration(
+                      isDense: true,
+                      suffixIcon: Icon(Icons.keyboard_arrow_down),
+                    ),
+                    child: Text(
+                      _departmentFilter == 'all'
+                          ? 'All departments'
+                          : _departmentFilter,
+                    ),
+                  ),
                 ),
               ],
               const SizedBox(height: 12),
@@ -1239,6 +358,19 @@ class _AdminProjectsTabState extends ConsumerState<_AdminProjectsTab> {
               else
                 ...filtered.map((p) {
                   final progress = (p.progress.clamp(0, 100)) / 100.0;
+                  final seen = <String>{};
+                  final avatars = <TaskModel>[];
+                  for (final t in allTasks) {
+                    if ((t.projectName ?? '').trim().toLowerCase() ==
+                            p.name.trim().toLowerCase() &&
+                        (t.assigneeName ?? '').trim().isNotEmpty) {
+                      final key = t.assigneeName!.trim().toLowerCase();
+                      if (seen.add(key)) {
+                        avatars.add(t);
+                        if (avatars.length >= 4) break;
+                      }
+                    }
+                  }
                   return Padding(
                     padding: const EdgeInsets.only(bottom: 10),
                     child: Card(
@@ -1261,7 +393,7 @@ class _AdminProjectsTabState extends ConsumerState<_AdminProjectsTab> {
                                       ),
                                     ),
                                   ),
-                                  StatusBadge(status: p.status),
+                                  StatusBadge(status: effectiveStatus(p)),
                                 ],
                               ),
                               const SizedBox(height: 4),
@@ -1278,14 +410,61 @@ class _AdminProjectsTabState extends ConsumerState<_AdminProjectsTab> {
                               ),
                               const SizedBox(height: 10),
                               Row(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
                                 children: [
-                                  Text(
-                                    '${p.tasksCompleted}/${p.tasksTotal} tasks done',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w600,
+                                  for (final t in avatars)
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 4),
+                                      child: CircleAvatar(
+                                        radius: 10,
+                                        backgroundColor: AppColors.primaryDark,
+                                        backgroundImage: (t.assigneeAvatar !=
+                                                    null &&
+                                                t.assigneeAvatar!.isNotEmpty)
+                                            ? CachedNetworkImageProvider(
+                                                Env.resolveUrl(
+                                                  t.assigneeAvatar,
+                                                ),
+                                              )
+                                            : null,
+                                        child: (t.assigneeAvatar != null &&
+                                                t.assigneeAvatar!.isNotEmpty)
+                                            ? null
+                                            : Text(
+                                                t.assigneeName![0]
+                                                    .toUpperCase(),
+                                                style: const TextStyle(
+                                                  fontSize: 9,
+                                                  fontWeight: FontWeight.w700,
+                                                  color: Colors.white,
+                                                ),
+                                              ),
+                                      ),
+                                    ),
+                                  if (avatars.isEmpty)
+                                    const Padding(
+                                      padding: EdgeInsets.only(right: 6),
+                                      child: CircleAvatar(
+                                        radius: 10,
+                                        backgroundColor: AppColors.primaryDark,
+                                        child: Text(
+                                          'P',
+                                          style: TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w700,
+                                            color: Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    )
+                                  else
+                                    const SizedBox(width: 4),
+                                  Expanded(
+                                    child: Text(
+                                      '${p.tasksCompleted}/${p.tasksTotal} tasks done',
+                                      style: const TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
                                   Text(
@@ -1425,6 +604,7 @@ class _AdminTasksTabState extends ConsumerState<_AdminTasksTab> {
       ('in_review', 'In Review'),
       ('rework', 'Rework'),
       ('completed', 'Completed'),
+      ('completed_today', 'Completed Today'),
     ];
 
     return RefreshIndicator(
@@ -1436,8 +616,21 @@ class _AdminTasksTabState extends ConsumerState<_AdminTasksTab> {
           onRetry: () => ref.invalidate(adminTasksProvider),
         ),
         data: (tasks) {
+          final now = DateTime.now();
           final filtered = tasks.where((t) {
-            if (_statusFilter != 'all' &&
+            if (_statusFilter == 'completed_today') {
+              if (t.status.toLowerCase() != 'completed') return false;
+              final rawDate = t.completedAt ?? t.updatedAt;
+              final dt = rawDate != null
+                  ? DateTime.tryParse(rawDate)?.toLocal()
+                  : null;
+              if (dt == null ||
+                  dt.year != now.year ||
+                  dt.month != now.month ||
+                  dt.day != now.day) {
+                return false;
+              }
+            } else if (_statusFilter != 'all' &&
                 t.status.toLowerCase() != _statusFilter) {
               return false;
             }
@@ -1549,6 +742,14 @@ class AdminProjectDetailScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Admin Project Detail'),
         actions: [
+          asyncProject.maybeWhen(
+            data: (project) => IconButton(
+              tooltip: 'Edit Project',
+              icon: const Icon(Icons.edit_outlined),
+              onPressed: () => _openEditProjectSheet(context, ref, project),
+            ),
+            orElse: () => const SizedBox.shrink(),
+          ),
           IconButton(
             icon: const Icon(Icons.delete_outline, color: AppColors.danger),
             onPressed: () async {
@@ -1571,42 +772,145 @@ class AdminProjectDetailScreen extends ConsumerWidget {
         onPressed: () async {
           final titleCtrl = TextEditingController();
           final bodyCtrl = TextEditingController();
-          final saved = await showDialog<bool>(
+          final formKey = GlobalKey<FormState>();
+          bool saving = false;
+          String? errorMsg;
+
+          final saved = await showModalBottomSheet<bool>(
             context: context,
-            builder: (ctx) => AlertDialog(
-              title: const Text('Add Progress Update'),
-              content: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  TextField(
-                    controller: titleCtrl,
-                    decoration: const InputDecoration(labelText: 'Title'),
+            isScrollControlled: true,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            builder: (ctx) => StatefulBuilder(
+              builder: (ctx, setSheetState) => Padding(
+                padding: EdgeInsets.fromLTRB(
+                  20,
+                  12,
+                  20,
+                  MediaQuery.of(ctx).viewInsets.bottom + 20,
+                ),
+                child: Form(
+                  key: formKey,
+                  child: SingleChildScrollView(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Container(
+                            width: 40,
+                            height: 4,
+                            margin: const EdgeInsets.only(bottom: 12),
+                            decoration: BoxDecoration(
+                              color: AppColors.border,
+                              borderRadius: BorderRadius.circular(2),
+                            ),
+                          ),
+                        ),
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                'Add Progress Update',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              icon: const Icon(Icons.close, size: 20),
+                              onPressed: saving
+                                  ? null
+                                  : () => Navigator.pop(ctx, false),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
+                        FormErrorBanner(message: errorMsg),
+                        TextFormField(
+                          controller: titleCtrl,
+                          decoration: InputDecoration(
+                            labelText: 'Title *',
+                            hintText: 'e.g. Phase 1 completed',
+                            hintStyle: TextStyle(
+                              color: AppColors.textMuted.withValues(alpha: 0.55),
+                            ),
+                            floatingLabelBehavior: FloatingLabelBehavior.always,
+                          ),
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'Required'
+                              : null,
+                        ),
+                        const SizedBox(height: 12),
+                        TextFormField(
+                          controller: bodyCtrl,
+                          maxLines: 3,
+                          decoration: InputDecoration(
+                            labelText: 'Details *',
+                            hintText: 'Share milestone progress or blockers...',
+                            hintStyle: TextStyle(
+                              color: AppColors.textMuted.withValues(alpha: 0.55),
+                            ),
+                            floatingLabelBehavior: FloatingLabelBehavior.always,
+                          ),
+                          validator: (v) => (v == null || v.trim().isEmpty)
+                              ? 'Required'
+                              : null,
+                        ),
+                        const SizedBox(height: 16),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: OutlinedButton(
+                                onPressed: saving
+                                    ? null
+                                    : () => Navigator.pop(ctx, false),
+                                child: const Text('Cancel'),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: FilledButton(
+                                onPressed: saving
+                                    ? null
+                                    : () async {
+                                        if (!formKey.currentState!.validate()) {
+                                          return;
+                                        }
+                                        setSheetState(() {
+                                          saving = true;
+                                          errorMsg = null;
+                                        });
+                                        try {
+                                          await ref
+                                              .read(adminRepositoryProvider)
+                                              .createProjectUpdate(
+                                                projectId,
+                                                title: titleCtrl.text.trim(),
+                                                body: bodyCtrl.text.trim(),
+                                              );
+                                          if (ctx.mounted) {
+                                            Navigator.pop(ctx, true);
+                                          }
+                                        } catch (e) {
+                                          setSheetState(() {
+                                            saving = false;
+                                            errorMsg = e.toString();
+                                          });
+                                        }
+                                      },
+                                child: Text(saving ? 'Posting...' : 'Post'),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: 10),
-                  TextField(
-                    controller: bodyCtrl,
-                    maxLines: 3,
-                    decoration: const InputDecoration(labelText: 'Details'),
-                  ),
-                ],
+                ),
               ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () async {
-                    await ref.read(adminRepositoryProvider).createProjectUpdate(
-                          projectId,
-                          title: titleCtrl.text.trim(),
-                          body: bodyCtrl.text.trim(),
-                        );
-                    if (ctx.mounted) Navigator.of(ctx).pop(true);
-                  },
-                  child: const Text('Post'),
-                ),
-              ],
             ),
           );
           if (saved == true) {
@@ -1623,7 +927,7 @@ class AdminProjectDetailScreen extends ConsumerWidget {
           onRetry: () => ref.invalidate(adminProjectDetailProvider(projectId)),
         ),
         data: (project) => ListView(
-          padding: const EdgeInsets.all(16),
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
           children: [
             Container(
               padding: const EdgeInsets.all(18),
@@ -1647,7 +951,14 @@ class AdminProjectDetailScreen extends ConsumerWidget {
                           ),
                         ),
                       ),
-                      StatusBadge(status: project.status, color: Colors.white),
+                      StatusBadge(
+                        status: (project.status.toLowerCase() != 'archived' &&
+                                project.tasksTotal > 0 &&
+                                project.tasksCompleted >= project.tasksTotal)
+                            ? 'completed'
+                            : project.status,
+                        color: Colors.white,
+                      ),
                     ],
                   ),
                   const SizedBox(height: 6),
@@ -1716,29 +1027,50 @@ class AdminProjectDetailScreen extends ConsumerWidget {
             else
               ...project.tasks.map(
                 (t) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
+                  padding: const EdgeInsets.only(bottom: 10),
                   child: Card(
-                    child: ListTile(
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(16),
                       onTap: () => context.push('/admin/tasks/${t.id}'),
-                      title: Text(
-                        t.title,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        [
-                          if ((t.assigneeName ?? '').isNotEmpty)
-                            t.assigneeName!,
-                          if ((t.dueDate ?? '').isNotEmpty)
-                            'Due ${formatDisplayDate(t.dueDate)}',
-                        ].join(' • '),
-                      ),
-                      trailing: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          StatusBadge(status: t.priority),
-                          const SizedBox(width: 6),
-                          StatusBadge(status: t.status),
-                        ],
+                      child: Padding(
+                        padding: const EdgeInsets.all(14),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              t.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w700,
+                                fontSize: 14,
+                              ),
+                            ),
+                            if ((t.assigneeName ?? '').isNotEmpty ||
+                                (t.dueDate ?? '').isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                [
+                                  if ((t.assigneeName ?? '').isNotEmpty)
+                                    t.assigneeName!,
+                                  if ((t.dueDate ?? '').isNotEmpty)
+                                    'Due ${formatDisplayDate(t.dueDate)}',
+                                ].join(' • '),
+                                style: const TextStyle(
+                                  fontSize: 12,
+                                  color: AppColors.textMuted,
+                                ),
+                              ),
+                            ],
+                            const SizedBox(height: 10),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: [
+                                StatusBadge(status: t.priority),
+                                StatusBadge(status: t.status),
+                              ],
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1780,6 +1112,22 @@ class AdminProjectDetailScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _openEditProjectSheet(
+    BuildContext context,
+    WidgetRef ref,
+    ProjectModel project,
+  ) async {
+    final saved = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => AdminCreateProjectScreen(initialProject: project),
+      ),
+    );
+    if (saved == true) {
+      ref.invalidate(adminProjectDetailProvider(projectId));
+      ref.invalidate(adminProjectsProvider);
+    }
   }
 }
 
@@ -1857,81 +1205,82 @@ class _AdminTaskDetailScreenState extends ConsumerState<AdminTaskDetailScreen> {
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(18),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.heroGradient,
+                        borderRadius: BorderRadius.circular(18),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text(
+                                'TSK-${task.id.toString().padLeft(5, '0')}',
+                                style: const TextStyle(
+                                  color: Colors.white70,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if ((task.projectName ?? '').isNotEmpty) ...[
+                                const SizedBox(width: 8),
+                                Flexible(
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 2,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: Colors.white.withValues(
+                                        alpha: 0.16,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
+                                    ),
+                                    child: Text(
+                                      task.projectName!,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        color: Colors.white,
+                                        fontSize: 11,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Text(
+                            task.title,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(
+                                  color: Colors.white,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                          ),
+                          const SizedBox(height: 10),
+                          Wrap(
+                            spacing: 8,
+                            children: [
+                              StatusBadge(status: task.priority),
+                              StatusBadge(status: task.status),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
                     Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(16),
-                              decoration: BoxDecoration(
-                                gradient: AppColors.heroGradient,
-                                borderRadius: BorderRadius.circular(14),
-                              ),
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Text(
-                                        'TSK-${task.id.toString().padLeft(5, '0')}',
-                                        style: const TextStyle(
-                                          color: Colors.white70,
-                                          fontSize: 12,
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      if ((task.projectName ?? '').isNotEmpty) ...[
-                                        const SizedBox(width: 8),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                            horizontal: 8,
-                                            vertical: 2,
-                                          ),
-                                          decoration: BoxDecoration(
-                                            color: Colors.white.withValues(
-                                              alpha: 0.16,
-                                            ),
-                                            borderRadius: BorderRadius.circular(
-                                              12,
-                                            ),
-                                          ),
-                                          child: Text(
-                                            task.projectName!,
-                                            style: const TextStyle(
-                                              color: Colors.white,
-                                              fontSize: 11,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    task.title,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .titleMedium
-                                        ?.copyWith(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w800,
-                                        ),
-                                  ),
-                                  const SizedBox(height: 10),
-                                  Wrap(
-                                    spacing: 8,
-                                    children: [
-                                      StatusBadge(status: task.priority),
-                                      StatusBadge(status: task.status),
-                                    ],
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
                             Row(
                               children: [
                                 CircleAvatar(
@@ -1979,31 +1328,62 @@ class _AdminTaskDetailScreenState extends ConsumerState<AdminTaskDetailScreen> {
                               ],
                             ),
                             const SizedBox(height: 12),
-                            DropdownButtonFormField<String>(
-                              initialValue: currentStatus,
-                              menuMaxHeight: 240,
-                              decoration:
-                                  const InputDecoration(labelText: 'Status'),
-                              items: statuses
-                                  .map(
-                                    (s) => DropdownMenuItem(
-                                      value: s,
-                                      child: Text(
-                                        s.replaceAll('_', ' ').toUpperCase(),
-                                      ),
+                            InkWell(
+                              onTap: () async {
+                                final picked = await showModalBottomSheet<String>(
+                                  context: context,
+                                  shape: const RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.vertical(
+                                      top: Radius.circular(20),
                                     ),
-                                  )
-                                  .toList(),
-                              onChanged: (v) async {
-                                if (v == null || v == task.status) return;
+                                  ),
+                                  builder: (mCtx) => SafeArea(
+                                    child: ListView(
+                                      shrinkWrap: true,
+                                      children: statuses
+                                          .map(
+                                            (s) => ListTile(
+                                              title: Text(
+                                                s
+                                                    .replaceAll('_', ' ')
+                                                    .toUpperCase(),
+                                              ),
+                                              trailing: currentStatus == s
+                                                  ? const Icon(
+                                                      Icons.check,
+                                                      color: AppColors.primary,
+                                                    )
+                                                  : null,
+                                              onTap: () =>
+                                                  Navigator.pop(mCtx, s),
+                                            ),
+                                          )
+                                          .toList(),
+                                    ),
+                                  ),
+                                );
+                                if (picked == null || picked == task.status) {
+                                  return;
+                                }
                                 await ref
                                     .read(adminRepositoryProvider)
-                                    .updateTaskStatus(widget.taskId, v);
+                                    .updateTaskStatus(widget.taskId, picked);
                                 ref.invalidate(
                                   adminTaskDetailProvider(widget.taskId),
                                 );
                                 ref.invalidate(adminTasksProvider);
                               },
+                              child: InputDecorator(
+                                decoration: const InputDecoration(
+                                  labelText: 'Status',
+                                  suffixIcon: Icon(Icons.keyboard_arrow_down),
+                                ),
+                                child: Text(
+                                  currentStatus
+                                      .replaceAll('_', ' ')
+                                      .toUpperCase(),
+                                ),
+                              ),
                             ),
                             const SizedBox(height: 10),
                             Wrap(
@@ -2258,6 +1638,640 @@ class _AdminTaskDetailScreenState extends ConsumerState<AdminTaskDetailScreen> {
             ],
           );
         },
+      ),
+    );
+  }
+}
+
+class AdminCreateProjectScreen extends ConsumerStatefulWidget {
+  const AdminCreateProjectScreen({super.key, this.initialProject});
+
+  final ProjectModel? initialProject;
+
+  @override
+  ConsumerState<AdminCreateProjectScreen> createState() =>
+      _AdminCreateProjectScreenState();
+}
+
+class _AdminCreateProjectScreenState
+    extends ConsumerState<AdminCreateProjectScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _titleCtrl = TextEditingController();
+  final _dealValueCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  String _projectType = 'in_house';
+  int? _clientId;
+  String _clientName = 'Select client...';
+  String? _department;
+  String _departmentLabel = 'Select department...';
+  int? _leadId;
+  String? _leadName;
+  DateTime? _startDate;
+  DateTime? _dueDate;
+  String _accentColor = 'indigo';
+  String _status = 'active';
+  bool _saving = false;
+  String? _error;
+
+  bool get _isEdit => widget.initialProject != null;
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.initialProject;
+    if (p != null) {
+      _titleCtrl.text = p.name;
+      _descCtrl.text = p.description ?? '';
+      if ((p.customerName ?? '').trim().isNotEmpty) {
+        _projectType = 'client';
+        _clientName = p.customerName!.trim();
+      }
+      if ((p.department ?? '').trim().isNotEmpty) {
+        _department = p.department!.trim().toLowerCase();
+        _departmentLabel = p.department!
+            .trim()
+            .split(' ')
+            .where((w) => w.isNotEmpty)
+            .map((w) => w[0].toUpperCase() + w.substring(1))
+            .join(' ');
+      }
+      if (p.startDate != null) {
+        _startDate = DateTime.tryParse(p.startDate!);
+      }
+      if (p.deadline != null) {
+        _dueDate = DateTime.tryParse(p.deadline!);
+      }
+      final s = p.status.toLowerCase();
+      if (const ['active', 'in_progress', 'completed', 'archived']
+          .contains(s)) {
+        _status = s;
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    _titleCtrl.dispose();
+    _dealValueCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  String _fmtDate(DateTime d) =>
+      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  Future<void> _pickClient() async {
+    final customers = ref.read(adminLookupsProvider).asData?.value.customers ??
+        const <LookupOption>[];
+    final searchCtrl = TextEditingController();
+    final picked = await showModalBottomSheet<LookupOption>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (mCtx) => StatefulBuilder(
+        builder: (mCtx, setPickState) {
+          final q = searchCtrl.text.trim().toLowerCase();
+          final filtered = q.isEmpty
+              ? customers
+              : customers
+                  .where((c) => c.name.toLowerCase().contains(q))
+                  .toList();
+          return SizedBox(
+            height: MediaQuery.of(mCtx).size.height * 0.55,
+            child: Column(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: TextField(
+                    controller: searchCtrl,
+                    onChanged: (_) => setPickState(() {}),
+                    decoration: const InputDecoration(
+                      hintText: 'Search client...',
+                      prefixIcon: Icon(Icons.search, size: 18),
+                      isDense: true,
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: ListView.builder(
+                    itemCount: filtered.length,
+                    itemBuilder: (_, idx) {
+                      final c = filtered[idx];
+                      return ListTile(
+                        title: Text(c.name),
+                        trailing: c.id == _clientId
+                            ? const Icon(Icons.check, color: AppColors.primary)
+                            : null,
+                        onTap: () => Navigator.pop(mCtx, c),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _clientId = picked.id;
+        _clientName = picked.name;
+      });
+    }
+  }
+
+  Future<void> _pickDepartment() async {
+    const depts = [
+      ('accounting & legal', 'Accounting & Legal'),
+      ('development', 'Development'),
+      ('e-commerce', 'E-Commerce'),
+      ('hr', 'HR'),
+      ('marketing', 'Marketing'),
+      ('performance', 'Performance'),
+      ('sales', 'Sales'),
+    ];
+    final picked = await showModalBottomSheet<(String, String)>(
+      context: context,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (mCtx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: depts
+              .map(
+                (d) => ListTile(
+                  title: Text(d.$2),
+                  trailing: _department == d.$1
+                      ? const Icon(Icons.check, color: AppColors.primary)
+                      : null,
+                  onTap: () => Navigator.pop(mCtx, d),
+                ),
+              )
+              .toList(),
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _department = picked.$1;
+        _departmentLabel = picked.$2;
+        _leadId = null;
+        _leadName = null;
+      });
+    }
+  }
+
+  Future<void> _pickLead() async {
+    if (_department == null) return;
+    final searchCtrl = TextEditingController();
+    final picked = await showModalBottomSheet<(int, String)>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (pCtx) => Consumer(
+        builder: (pCtx, pRef, _) => StatefulBuilder(
+          builder: (pCtx, setPickState) {
+            final allTeam = pRef.watch(_adminProjectLeadsProvider).maybeWhen(
+                  data: (m) => m,
+                  orElse: () => const <Map<String, dynamic>>[],
+                );
+            final deptTeam = allTeam.where((s) {
+              final d = (s['department'] ?? '').toString().toLowerCase().trim();
+              return d.isEmpty || d == _department;
+            }).toList();
+            final list = deptTeam.isNotEmpty ? deptTeam : allTeam;
+            final q = searchCtrl.text.trim().toLowerCase();
+            final filtered = q.isEmpty
+                ? list
+                : list
+                    .where(
+                      (s) => (s['name'] ?? '')
+                          .toString()
+                          .toLowerCase()
+                          .contains(q),
+                    )
+                    .toList();
+            return SizedBox(
+              height: MediaQuery.of(pCtx).size.height * 0.55,
+              child: Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.all(16),
+                    child: TextField(
+                      controller: searchCtrl,
+                      onChanged: (_) => setPickState(() {}),
+                      decoration: const InputDecoration(
+                        hintText: 'Search project lead...',
+                        prefixIcon: Icon(Icons.search, size: 18),
+                        isDense: true,
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: ListView(
+                      children: [
+                        ListTile(
+                          leading: const CircleAvatar(
+                            radius: 16,
+                            child: Icon(Icons.person_off_outlined, size: 16),
+                          ),
+                          title: const Text('Unassigned'),
+                          onTap: () => Navigator.pop(pCtx, (-1, '')),
+                        ),
+                        ...filtered.map((s) {
+                          final id = (s['id'] as num?)?.toInt() ?? 0;
+                          final name = (s['name'] ?? 'Member').toString();
+                          final avatar =
+                              (s['avatar_url'] ?? s['avatar'] ?? '').toString();
+                          return ListTile(
+                            leading: CircleAvatar(
+                              radius: 16,
+                              backgroundImage: avatar.isNotEmpty
+                                  ? CachedNetworkImageProvider(
+                                      Env.resolveUrl(avatar),
+                                    )
+                                  : null,
+                              child: avatar.isEmpty
+                                  ? Text(name[0].toUpperCase())
+                                  : null,
+                            ),
+                            title: Text(name),
+                            trailing: _leadId == id
+                                ? const Icon(
+                                    Icons.check,
+                                    color: AppColors.primary,
+                                  )
+                                : null,
+                            onTap: () => Navigator.pop(pCtx, (id, name)),
+                          );
+                        }),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        if (picked.$1 == -1) {
+          _leadId = null;
+          _leadName = null;
+        } else {
+          _leadId = picked.$1;
+          _leadName = picked.$2;
+        }
+      });
+    }
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    if (!_isEdit && _projectType == 'client' && _clientId == null) {
+      setState(() => _error = 'Please select a client.');
+      return;
+    }
+    if (_department == null) {
+      setState(() => _error = 'Please select a department.');
+      return;
+    }
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      if (_isEdit) {
+        await ref
+            .read(adminRepositoryProvider)
+            .updateProject(widget.initialProject!.id, {
+          'title': _titleCtrl.text.trim(),
+          'name': _titleCtrl.text.trim(),
+          'project_type': _projectType,
+          'type': _projectType,
+          if (_projectType == 'client' && _clientId != null)
+            'customer_id': _clientId,
+          if (_projectType == 'client' &&
+              (double.tryParse(_dealValueCtrl.text.trim()) ?? 0) > 0)
+            'deal_value': double.parse(_dealValueCtrl.text.trim()),
+          'department': _department,
+          if (_leadId != null) ...{
+            'lead_id': _leadId,
+            'project_lead_id': _leadId,
+          },
+          if (_startDate != null) 'start_date': _fmtDate(_startDate!),
+          if (_dueDate != null) ...{
+            'deadline': _fmtDate(_dueDate!),
+            'due_date': _fmtDate(_dueDate!),
+          },
+          'accent_color': _accentColor,
+          'color': _accentColor,
+          'status': _status,
+          'description': _descCtrl.text.trim(),
+        });
+      } else {
+        await ref.read(adminRepositoryProvider).createProject(
+              name: _titleCtrl.text.trim(),
+              projectType: _projectType,
+              customerId: _projectType == 'client' ? _clientId : null,
+              dealValue: _projectType == 'client'
+                  ? double.tryParse(_dealValueCtrl.text.trim())
+                  : null,
+              department: _department,
+              leadId: _leadId,
+              startDate: _startDate != null ? _fmtDate(_startDate!) : null,
+              deadline: _dueDate != null ? _fmtDate(_dueDate!) : null,
+              accentColor: _accentColor,
+              description: _descCtrl.text.trim(),
+            );
+      }
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: Text(_isEdit ? 'Edit Project' : 'New Project')),
+      bottomNavigationBar: StickyFormBottomBar(
+        submitLabel: _isEdit ? 'Save Changes' : 'Create project',
+        loading: _saving,
+        onSubmit: _submit,
+      ),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            FormErrorBanner(message: _error),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const Text(
+                      'Project type *',
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: _projectType == 'in_house'
+                              ? FilledButton(
+                                  onPressed: () =>
+                                      setState(() => _projectType = 'in_house'),
+                                  child: const Text('In-house project'),
+                                )
+                              : OutlinedButton(
+                                  onPressed: () =>
+                                      setState(() => _projectType = 'in_house'),
+                                  child: const Text('In-house project'),
+                                ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: _projectType == 'client'
+                              ? FilledButton(
+                                  onPressed: () =>
+                                      setState(() => _projectType = 'client'),
+                                  child: const Text('Client project'),
+                                )
+                              : OutlinedButton(
+                                  onPressed: () =>
+                                      setState(() => _projectType = 'client'),
+                                  child: const Text('Client project'),
+                                ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      controller: _titleCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'Project title *',
+                        hintText: 'e.g. Apex Diagnostics — SEO & Website',
+                        hintStyle: TextStyle(
+                          color: AppColors.textMuted.withValues(alpha: 0.55),
+                        ),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    ),
+                    if (_projectType == 'client') ...[
+                      const SizedBox(height: 12),
+                      InkWell(
+                        onTap: _pickClient,
+                        child: InputDecorator(
+                          decoration: const InputDecoration(
+                            labelText: 'Client *',
+                            suffixIcon: Icon(Icons.keyboard_arrow_down),
+                          ),
+                          child: Text(
+                            _clientName,
+                            style: TextStyle(
+                              color: _clientId == null
+                                  ? AppColors.textMuted
+                                  : AppColors.textPrimary,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                      TextFormField(
+                        controller: _dealValueCtrl,
+                        keyboardType: const TextInputType.numberWithOptions(
+                          decimal: true,
+                        ),
+                        decoration: InputDecoration(
+                          labelText: 'Deal Value (₹)',
+                          hintText: 'e.g. 75000',
+                          hintStyle: TextStyle(
+                            color: AppColors.textMuted.withValues(alpha: 0.55),
+                          ),
+                          floatingLabelBehavior: FloatingLabelBehavior.always,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    InkWell(
+                      onTap: _pickDepartment,
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Department *',
+                          suffixIcon: Icon(Icons.keyboard_arrow_down),
+                        ),
+                        child: Text(
+                          _departmentLabel,
+                          style: TextStyle(
+                            color: _department == null
+                                ? AppColors.textMuted
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    InkWell(
+                      onTap: _department == null ? null : _pickLead,
+                      child: InputDecorator(
+                        decoration: const InputDecoration(
+                          labelText: 'Project Lead',
+                          suffixIcon: Icon(Icons.keyboard_arrow_down),
+                        ),
+                        child: Text(
+                          _department == null
+                              ? 'Choose department first'
+                              : (_leadName ?? 'Unassigned'),
+                          style: TextStyle(
+                            color: _department == null || _leadName == null
+                                ? AppColors.textMuted
+                                : AppColors.textPrimary,
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Row(
+                      children: [
+                        Expanded(
+                          child: InkWell(
+                            onTap: () async {
+                              final d = await showDatePicker(
+                                context: context,
+                                initialDate: _startDate ?? DateTime.now(),
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime(2035),
+                              );
+                              if (d != null) setState(() => _startDate = d);
+                            },
+                            child: InputDecorator(
+                              decoration: const InputDecoration(
+                                labelText: 'Start date',
+                                suffixIcon: Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 16,
+                                ),
+                              ),
+                              child: Text(
+                                _startDate != null
+                                    ? _fmtDate(_startDate!)
+                                    : 'mm/dd/yyyy',
+                                style: TextStyle(
+                                  color: _startDate == null
+                                      ? AppColors.textMuted
+                                      : AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: InkWell(
+                            onTap: () async {
+                              final d = await showDatePicker(
+                                context: context,
+                                initialDate: _dueDate ?? DateTime.now(),
+                                firstDate: DateTime(2020),
+                                lastDate: DateTime(2035),
+                              );
+                              if (d != null) setState(() => _dueDate = d);
+                            },
+                            child: InputDecorator(
+                              decoration: const InputDecoration(
+                                labelText: 'Due date',
+                                suffixIcon: Icon(
+                                  Icons.calendar_today_outlined,
+                                  size: 16,
+                                ),
+                              ),
+                              child: Text(
+                                _dueDate != null
+                                    ? _fmtDate(_dueDate!)
+                                    : 'mm/dd/yyyy',
+                                style: TextStyle(
+                                  color: _dueDate == null
+                                      ? AppColors.textMuted
+                                      : AppColors.textPrimary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    AppPickerField<String>(
+                      value: _accentColor,
+                      labelText: 'Accent color',
+                      options: const [
+                        AppPickerOption(value: 'indigo', label: 'indigo'),
+                        AppPickerOption(value: 'violet', label: 'violet'),
+                        AppPickerOption(value: 'emerald', label: 'emerald'),
+                        AppPickerOption(value: 'amber', label: 'amber'),
+                        AppPickerOption(value: 'rose', label: 'rose'),
+                        AppPickerOption(value: 'sky', label: 'sky'),
+                      ],
+                      onSelected: (v) => setState(() => _accentColor = v),
+                    ),
+                    if (_isEdit) ...[
+                      const SizedBox(height: 12),
+                      AppPickerField<String>(
+                        value: _status,
+                        labelText: 'Status',
+                        options: const [
+                          AppPickerOption(value: 'active', label: 'Active'),
+                          AppPickerOption(
+                            value: 'in_progress',
+                            label: 'In Progress',
+                          ),
+                          AppPickerOption(
+                            value: 'completed',
+                            label: 'Completed',
+                          ),
+                          AppPickerOption(value: 'archived', label: 'Archived'),
+                        ],
+                        onSelected: (v) => setState(() => _status = v),
+                      ),
+                    ],
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _descCtrl,
+                      maxLines: 3,
+                      decoration: InputDecoration(
+                        labelText: "What we're delivering (Description)",
+                        hintText: 'Scope, key deliverables, or client notes...',
+                        hintStyle: TextStyle(
+                          color: AppColors.textMuted.withValues(alpha: 0.55),
+                        ),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

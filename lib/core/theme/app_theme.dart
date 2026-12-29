@@ -92,7 +92,7 @@ class AppTheme {
         fillColor: AppColors.surface,
         floatingLabelBehavior: FloatingLabelBehavior.always,
         hintStyle: TextStyle(
-          color: AppColors.textMuted.withValues(alpha: 0.6),
+          color: AppColors.textMuted.withValues(alpha: 0.45),
           fontWeight: FontWeight.w400,
         ),
         contentPadding: const EdgeInsets.symmetric(

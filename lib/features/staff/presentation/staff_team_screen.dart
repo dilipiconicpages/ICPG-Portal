@@ -13,6 +13,16 @@ final staffTeamProvider = FutureProvider<List<TeamMemberModel>>((ref) {
   return ref.watch(staffRepositoryProvider).getTeam();
 });
 
+final staffTaskDelegatesProvider =
+    FutureProvider.autoDispose<List<TeamMemberModel>>((ref) async {
+  final repo = ref.watch(staffRepositoryProvider);
+  try {
+    final delegates = await repo.getTaskDelegates();
+    if (delegates.isNotEmpty) return delegates;
+  } catch (_) {}
+  return repo.getTeam();
+});
+
 final staffTeamMemberProvider =
     FutureProvider.family<TeamMemberModel, int>((ref, id) {
   return ref.watch(staffRepositoryProvider).getTeamMember(id);

@@ -314,6 +314,9 @@ class StaffRepository {
   Future<void> updateTask(int id, Map<String, dynamic> data) =>
       _apiClient.put('${ApiEndpoints.staffTasks}/$id', data: data);
 
+  Future<void> deleteTask(int id) =>
+      _apiClient.delete(ApiEndpoints.staffTask(id));
+
   Future<List<TeamMemberModel>> getTaskDelegates() async {
     final res = await _apiClient.get(ApiEndpoints.staffTaskDelegates);
     return extractMapList(

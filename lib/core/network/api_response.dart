@@ -24,9 +24,16 @@ class ApiException implements Exception {
 
   String get detailedMessage {
     if (errors.isEmpty) return message;
-    final all = errors.values.expand((e) => e).where((e) => e.isNotEmpty);
-    if (all.isEmpty) return message;
-    return '$message\n${all.join('\n')}';
+    final trimmedMsg = message.trim();
+    final unique = <String>[];
+    for (final e in errors.values.expand((e) => e)) {
+      final t = e.trim();
+      if (t.isNotEmpty && t != trimmedMsg && !unique.contains(t)) {
+        unique.add(t);
+      }
+    }
+    if (unique.isEmpty) return message;
+    return '$message\n${unique.join('\n')}';
   }
 
   @override

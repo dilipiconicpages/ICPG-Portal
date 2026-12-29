@@ -476,9 +476,14 @@ class TaskModel {
     this.projectName,
     this.assigneeName,
     this.assigneeAvatar,
+    this.assigneeDesignation,
+    this.creatorId,
     this.creatorName,
+    this.creatorRole,
+    this.canDelete,
     this.department,
     this.reviewStatus,
+    this.completedAt,
     this.updatedAt,
     this.comments = const [],
     this.subtasks = const [],
@@ -493,9 +498,14 @@ class TaskModel {
   final String? projectName;
   final String? assigneeName;
   final String? assigneeAvatar;
+  final String? assigneeDesignation;
+  final int? creatorId;
   final String? creatorName;
+  final String? creatorRole;
+  final bool? canDelete;
   final String? department;
   final String? reviewStatus;
+  final String? completedAt;
   final String? updatedAt;
   final List<TaskCommentModel> comments;
   final List<TaskSubtaskModel> subtasks;
@@ -504,6 +514,11 @@ class TaskModel {
     final project = asMap(json['project']);
     final assignee = asMap(json['assignee'] ?? json['assigned_to'] ?? json['user']);
     final creator = asMap(json['creator'] ?? json['created_by']);
+    final rawCreatorId = asInt(
+      creator['id'] ??
+          json['created_by_id'] ??
+          (json['created_by'] is num ? json['created_by'] : null),
+    );
     return TaskModel(
       id: asInt(json['id']),
       title: asString(json['title'] ?? json['name'], fallback: 'Task'),
@@ -522,9 +537,20 @@ class TaskModel {
       assigneeAvatar: asNullableString(
         assignee['avatar'] ?? assignee['avatar_url'] ?? assignee['photo'],
       ),
+      assigneeDesignation: asNullableString(
+        assignee['designation'] ??
+            json['assignee_designation'] ??
+            json['designation'],
+      ),
+      creatorId: rawCreatorId > 0 ? rawCreatorId : null,
       creatorName: asNullableString(creator['name'] ?? json['creator_name']),
+      creatorRole: asNullableString(
+        creator['role'] ?? creator['user_role'] ?? json['creator_role'],
+      ),
+      canDelete: json.containsKey('can_delete') ? asBool(json['can_delete']) : null,
       department: asNullableString(json['department'] ?? assignee['department']),
       reviewStatus: asNullableString(json['review_status']),
+      completedAt: asNullableString(json['completed_at']),
       updatedAt: asNullableString(json['updated_at']),
       comments: asMapList(json['comments']).map(TaskCommentModel.fromJson).toList(),
       subtasks: asMapList(json['subtasks']).map(TaskSubtaskModel.fromJson).toList(),

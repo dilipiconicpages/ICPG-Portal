@@ -191,79 +191,151 @@ class StaffTicketsListScreen extends ConsumerWidget {
   }
 
   Future<void> _openCreateDialog(BuildContext context, WidgetRef ref) async {
-    final formKey = GlobalKey<FormState>();
-    final subjectCtrl = TextEditingController();
-    final descCtrl = TextEditingController();
-    String priority = 'medium';
-
-    final created = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('New Support Ticket'),
-        content: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: subjectCtrl,
-                  decoration: const InputDecoration(labelText: 'Subject'),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: priority,
-                  decoration: const InputDecoration(labelText: 'Priority'),
-                  items: const [
-                    DropdownMenuItem(value: 'low', child: Text('Low')),
-                    DropdownMenuItem(value: 'medium', child: Text('Medium')),
-                    DropdownMenuItem(value: 'high', child: Text('High')),
-                    DropdownMenuItem(value: 'urgent', child: Text('Urgent')),
-                  ],
-                  onChanged: (v) => priority = v ?? 'medium',
-                ),
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: descCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Description'),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-              ],
-            ),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
-            onPressed: () async {
-              if (!formKey.currentState!.validate()) return;
-              try {
-                await ref.read(staffRepositoryProvider).createTicket(
-                      subject: subjectCtrl.text.trim(),
-                      description: descCtrl.text.trim(),
-                      priority: priority,
-                    );
-                if (ctx.mounted) Navigator.of(ctx).pop(true);
-              } catch (e) {
-                if (ctx.mounted) {
-                  showAppSnackBar(ctx, e.toString(), isError: true);
-                }
-              }
-            },
-            child: const Text('Submit'),
-          ),
-        ],
+    final created = await Navigator.of(context).push<bool>(
+      MaterialPageRoute<bool>(
+        builder: (_) => const StaffCreateTicketScreen(),
       ),
     );
     if (created == true) ref.invalidate(staffTicketsProvider);
+  }
+}
+
+class StaffCreateTicketScreen extends ConsumerStatefulWidget {
+  const StaffCreateTicketScreen({super.key});
+
+  @override
+  ConsumerState<StaffCreateTicketScreen> createState() =>
+      _StaffCreateTicketScreenState();
+}
+
+class _StaffCreateTicketScreenState
+    extends ConsumerState<StaffCreateTicketScreen> {
+  final _formKey = GlobalKey<FormState>();
+  final _subjectCtrl = TextEditingController();
+  final _descCtrl = TextEditingController();
+  String _priority = 'medium';
+  bool _saving = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _subjectCtrl.dispose();
+    _descCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() {
+      _saving = true;
+      _error = null;
+    });
+    try {
+      await ref.read(staffRepositoryProvider).createTicket(
+            subject: _subjectCtrl.text.trim(),
+            description: _descCtrl.text.trim(),
+            priority: _priority,
+          );
+      if (mounted) Navigator.of(context).pop(true);
+    } catch (e) {
+      if (mounted) setState(() => _error = e.toString());
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('New Support Ticket')),
+      body: Form(
+        key: _formKey,
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
+          children: [
+            FormErrorBanner(message: _error),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    TextFormField(
+                      controller: _subjectCtrl,
+                      decoration: InputDecoration(
+                        labelText: 'Subject *',
+                        hintText: 'e.g. Need access to staging server',
+                        hintStyle: TextStyle(
+                          color: AppColors.textMuted.withValues(alpha: 0.55),
+                        ),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    ),
+                    const SizedBox(height: 12),
+                    AppPickerField<String>(
+                      value: _priority,
+                      labelText: 'Priority',
+                      options: const [
+                        AppPickerOption(value: 'low', label: 'Low'),
+                        AppPickerOption(value: 'medium', label: 'Medium'),
+                        AppPickerOption(value: 'high', label: 'High'),
+                        AppPickerOption(value: 'urgent', label: 'Urgent'),
+                      ],
+                      onSelected: (v) => setState(() => _priority = v),
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: _descCtrl,
+                      maxLines: 4,
+                      decoration: InputDecoration(
+                        labelText: 'Description *',
+                        hintText: 'Describe the issue or request...',
+                        hintStyle: TextStyle(
+                          color: AppColors.textMuted.withValues(alpha: 0.55),
+                        ),
+                        floatingLabelBehavior: FloatingLabelBehavior.always,
+                      ),
+                      validator: (v) =>
+                          (v == null || v.trim().isEmpty) ? 'Required' : null,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed:
+                        _saving ? null : () => Navigator.of(context).pop(false),
+                    child: const Text('Cancel'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _saving ? null : _submit,
+                    child: _saving
+                        ? const SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white,
+                            ),
+                          )
+                        : const Text('Submit'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

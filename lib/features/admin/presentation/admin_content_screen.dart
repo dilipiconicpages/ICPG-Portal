@@ -84,67 +84,56 @@ class AdminContentScreen extends ConsumerWidget {
 
     final created = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Create Content Post'),
-        content: Form(
-          key: formKey,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextFormField(
-                  controller: titleCtrl,
-                  decoration: const InputDecoration(labelText: 'Title'),
-                  validator: (v) =>
-                      (v == null || v.trim().isEmpty) ? 'Required' : null,
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: platform,
-                  decoration: const InputDecoration(labelText: 'Platform'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'instagram',
-                      child: Text('Instagram'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'facebook',
-                      child: Text('Facebook'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'linkedin',
-                      child: Text('LinkedIn'),
-                    ),
-                    DropdownMenuItem(value: 'tiktok', child: Text('TikTok')),
-                  ],
-                  onChanged: (v) => platform = v ?? 'instagram',
-                ),
-                if (lookups != null && lookups.brands.isNotEmpty) ...[
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
+          title: const Text('Create Content Post'),
+          content: Form(
+            key: formKey,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  TextFormField(
+                    controller: titleCtrl,
+                    decoration: const InputDecoration(labelText: 'Title'),
+                    validator: (v) =>
+                        (v == null || v.trim().isEmpty) ? 'Required' : null,
+                  ),
                   const SizedBox(height: 10),
-                  DropdownButtonFormField<int>(
-                    initialValue: brandId,
-                    decoration: const InputDecoration(labelText: 'Brand'),
-                    items: lookups.brands
-                        .map(
-                          (b) => DropdownMenuItem(
-                            value: b.id,
-                            child: Text(b.name),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (v) => brandId = v,
+                  AppPickerField<String>(
+                    value: platform,
+                    labelText: 'Platform',
+                    options: const [
+                      AppPickerOption(value: 'instagram', label: 'Instagram'),
+                      AppPickerOption(value: 'facebook', label: 'Facebook'),
+                      AppPickerOption(value: 'linkedin', label: 'LinkedIn'),
+                      AppPickerOption(value: 'tiktok', label: 'TikTok'),
+                    ],
+                    onSelected: (v) => setDialogState(() => platform = v),
+                  ),
+                  if (lookups != null && lookups.brands.isNotEmpty) ...[
+                    const SizedBox(height: 10),
+                    AppPickerField<int>(
+                      value: brandId,
+                      labelText: 'Brand',
+                      options: lookups.brands
+                          .map(
+                            (b) => AppPickerOption(value: b.id, label: b.name),
+                          )
+                          .toList(),
+                      onSelected: (v) => setDialogState(() => brandId = v),
+                    ),
+                  ],
+                  const SizedBox(height: 10),
+                  TextFormField(
+                    controller: captionCtrl,
+                    maxLines: 3,
+                    decoration: const InputDecoration(labelText: 'Caption'),
                   ),
                 ],
-                const SizedBox(height: 10),
-                TextFormField(
-                  controller: captionCtrl,
-                  maxLines: 3,
-                  decoration: const InputDecoration(labelText: 'Caption'),
-                ),
-              ],
+              ),
             ),
           ),
-        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
@@ -164,6 +153,7 @@ class AdminContentScreen extends ConsumerWidget {
             child: const Text('Create'),
           ),
         ],
+        ),
       ),
     );
     if (created == true) ref.invalidate(adminContentProvider);

@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../core/config/env.dart';
+import '../../../core/network/api_response.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../../auth/presentation/auth_provider.dart';
@@ -254,50 +255,46 @@ class _StaffTasksListViewState extends ConsumerState<StaffTasksListView> {
                 Row(
                   children: [
                     Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: priority,
-                        decoration:
-                            const InputDecoration(labelText: 'Priority'),
-                        items: const ['low', 'medium', 'high', 'urgent']
-                            .map(
-                              (p) => DropdownMenuItem(
-                                value: p,
-                                child: Text(p.toUpperCase()),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setSheetState(() => priority = v);
-                        },
+                      child: AppPickerField<String>(
+                        value: priority,
+                        labelText: 'Priority',
+                        options: const [
+                          AppPickerOption(value: 'low', label: 'LOW'),
+                          AppPickerOption(value: 'medium', label: 'MEDIUM'),
+                          AppPickerOption(value: 'high', label: 'HIGH'),
+                          AppPickerOption(value: 'urgent', label: 'URGENT'),
+                        ],
+                        onSelected: (v) => setSheetState(() => priority = v),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: status,
-                        decoration: const InputDecoration(labelText: 'Status'),
-                        items: const [
-                          'open',
-                          'in_progress',
-                          'rework',
-                          'blocked',
-                          'on_hold',
-                          'in_review',
-                          'completed',
-                          'cancelled',
-                        ]
-                            .map(
-                              (s) => DropdownMenuItem(
-                                value: s,
-                                child: Text(
-                                  s.replaceAll('_', ' ').toUpperCase(),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setSheetState(() => status = v);
-                        },
+                      child: AppPickerField<String>(
+                        value: status,
+                        labelText: 'Status',
+                        options: const [
+                          AppPickerOption(value: 'open', label: 'OPEN'),
+                          AppPickerOption(
+                            value: 'in_progress',
+                            label: 'IN PROGRESS',
+                          ),
+                          AppPickerOption(value: 'rework', label: 'REWORK'),
+                          AppPickerOption(value: 'blocked', label: 'BLOCKED'),
+                          AppPickerOption(value: 'on_hold', label: 'ON HOLD'),
+                          AppPickerOption(
+                            value: 'in_review',
+                            label: 'IN REVIEW',
+                          ),
+                          AppPickerOption(
+                            value: 'completed',
+                            label: 'COMPLETED',
+                          ),
+                          AppPickerOption(
+                            value: 'cancelled',
+                            label: 'CANCELLED',
+                          ),
+                        ],
+                        onSelected: (v) => setSheetState(() => status = v),
                       ),
                     ),
                   ],
@@ -378,7 +375,23 @@ class _StaffTasksListViewState extends ConsumerState<StaffTasksListView> {
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider).user;
-    final canViewTeamTasks = user != null && (user.isManager || user.isAdmin);
+    final desig = (user?.designation ?? '').toLowerCase();
+    final hasTeamData = ref
+        .watch(staffTasksProvider((status: null, view: 'team_tasks')))
+        .maybeWhen(data: (t) => t.isNotEmpty, orElse: () => false);
+    final canViewTeamTasks = user != null &&
+        (user.isManager ||
+            user.isAdmin ||
+            user.role.toLowerCase() == 'manager' ||
+            desig.contains('manager') ||
+            desig.contains('lead') ||
+            desig.contains('head') ||
+            user.permissions.any(
+              (p) =>
+                  p.toLowerCase().contains('team') ||
+                  p.toLowerCase().contains('manager'),
+            ) ||
+            hasTeamData);
     final visibleViews = _views
         .where((v) => v.$1 != 'team_tasks' || canViewTeamTasks)
         .toList();
@@ -647,10 +660,11 @@ class _StaffTasksListViewState extends ConsumerState<StaffTasksListView> {
                             ? rawTasks
                                 .where(
                                   (t) =>
-                                      (t.department ?? '')
-                                          .toLowerCase()
-                                          .trim() ==
-                                      currentDept,
+                                      (t.department ?? '').trim().isEmpty ||
+                                      t.department!
+                                              .toLowerCase()
+                                              .trim() ==
+                                          currentDept,
                                 )
                                 .toList()
                             : rawTasks;
@@ -979,8 +993,21 @@ class _StaffTasksListViewState extends ConsumerState<StaffTasksListView> {
         : '—';
     final bool isSelfTask = (t.assigneeName ?? '').toLowerCase().trim() ==
         (user?.name ?? '').toString().toLowerCase().trim();
-    final String designation =
-        isSelfTask ? (user?.designation ?? '').toString() : '';
+    String designation = (t.assigneeDesignation ?? '').trim();
+    if (designation.isEmpty && (t.assigneeName ?? '').trim().isNotEmpty) {
+      final delegates =
+          ref.read(staffTaskDelegatesProvider).asData?.value ?? const [];
+      for (final m in delegates) {
+        if (m.name.toLowerCase().trim() ==
+            t.assigneeName!.toLowerCase().trim()) {
+          designation = (m.designation ?? '').trim();
+          break;
+        }
+      }
+    }
+    if (designation.isEmpty && isSelfTask) {
+      designation = (user?.designation ?? '').toString().trim();
+    }
 
     showModalBottomSheet<void>(
       context: context,
@@ -1652,50 +1679,46 @@ class _StaffTaskDetailScreenState
                 Row(
                   children: [
                     Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: priority,
-                        decoration:
-                            const InputDecoration(labelText: 'Priority'),
-                        items: const ['low', 'medium', 'high', 'urgent']
-                            .map(
-                              (p) => DropdownMenuItem(
-                                value: p,
-                                child: Text(p.toUpperCase()),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setSheetState(() => priority = v);
-                        },
+                      child: AppPickerField<String>(
+                        value: priority,
+                        labelText: 'Priority',
+                        options: const [
+                          AppPickerOption(value: 'low', label: 'LOW'),
+                          AppPickerOption(value: 'medium', label: 'MEDIUM'),
+                          AppPickerOption(value: 'high', label: 'HIGH'),
+                          AppPickerOption(value: 'urgent', label: 'URGENT'),
+                        ],
+                        onSelected: (v) => setSheetState(() => priority = v),
                       ),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: DropdownButtonFormField<String>(
-                        initialValue: status,
-                        decoration: const InputDecoration(labelText: 'Status'),
-                        items: const [
-                          'open',
-                          'in_progress',
-                          'rework',
-                          'blocked',
-                          'on_hold',
-                          'in_review',
-                          'completed',
-                          'cancelled',
-                        ]
-                            .map(
-                              (s) => DropdownMenuItem(
-                                value: s,
-                                child: Text(
-                                  s.replaceAll('_', ' ').toUpperCase(),
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: (v) {
-                          if (v != null) setSheetState(() => status = v);
-                        },
+                      child: AppPickerField<String>(
+                        value: status,
+                        labelText: 'Status',
+                        options: const [
+                          AppPickerOption(value: 'open', label: 'OPEN'),
+                          AppPickerOption(
+                            value: 'in_progress',
+                            label: 'IN PROGRESS',
+                          ),
+                          AppPickerOption(value: 'rework', label: 'REWORK'),
+                          AppPickerOption(value: 'blocked', label: 'BLOCKED'),
+                          AppPickerOption(value: 'on_hold', label: 'ON HOLD'),
+                          AppPickerOption(
+                            value: 'in_review',
+                            label: 'IN REVIEW',
+                          ),
+                          AppPickerOption(
+                            value: 'completed',
+                            label: 'COMPLETED',
+                          ),
+                          AppPickerOption(
+                            value: 'cancelled',
+                            label: 'CANCELLED',
+                          ),
+                        ],
+                        onSelected: (v) => setSheetState(() => status = v),
                       ),
                     ),
                   ],
@@ -1783,11 +1806,27 @@ class _StaffTaskDetailScreenState
         actions: [
           asyncTask.maybeWhen(
             data: (task) {
-              final currentName =
-                  ref.watch(authProvider).user?.name.toLowerCase().trim();
-              final isCreator = currentName != null &&
-                  currentName.isNotEmpty &&
-                  task.creatorName?.toLowerCase().trim() == currentName;
+              final currentUser = ref.watch(authProvider).user;
+              final currentName = currentUser?.name.toLowerCase().trim();
+              final isCreator = (currentUser != null &&
+                      task.creatorId != null &&
+                      task.creatorId == currentUser.id) ||
+                  (currentName != null &&
+                      currentName.isNotEmpty &&
+                      task.creatorName?.toLowerCase().trim() == currentName);
+              final creatorRole = (task.creatorRole ?? '').toLowerCase();
+              final createdByManagerOrAdmin = creatorRole.contains('manager') ||
+                  creatorRole.contains('admin');
+              final desig = (currentUser?.designation ?? '').toLowerCase();
+              final isManagerOrAdmin = currentUser != null &&
+                  (currentUser.isManager ||
+                      currentUser.isAdmin ||
+                      currentUser.role.toLowerCase() == 'manager' ||
+                      desig.contains('manager') ||
+                      desig.contains('lead') ||
+                      desig.contains('head'));
+              final canDelete = task.canDelete ??
+                  (isCreator || (isManagerOrAdmin && !createdByManagerOrAdmin));
               return Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -1801,6 +1840,51 @@ class _StaffTaskDetailScreenState
                       tooltip: 'Edit Task',
                       icon: const Icon(Icons.edit_outlined),
                       onPressed: () => _showEditTaskSheet(context, task),
+                    ),
+                  if (canDelete)
+                    IconButton(
+                      tooltip: 'Delete Task',
+                      icon: const Icon(
+                        Icons.delete_outline,
+                        color: AppColors.danger,
+                      ),
+                      onPressed: () async {
+                        final ok = await showConfirmDialog(
+                          context,
+                          title: 'Delete Task',
+                          message: 'Delete "${task.title}"?',
+                          confirmLabel: 'Delete',
+                          destructive: true,
+                        );
+                        if (!ok || !context.mounted) return;
+                        try {
+                          await ref
+                              .read(staffRepositoryProvider)
+                              .deleteTask(task.id);
+                          ref.invalidate(staffTasksProvider);
+                          ref.invalidate(staffTasksStatsProvider);
+                          if (context.mounted) {
+                            showAppSnackBar(context, 'Task deleted.');
+                            context.pop();
+                          }
+                        } on ApiException catch (e) {
+                          if (context.mounted) {
+                            showAppSnackBar(
+                              context,
+                              e.detailedMessage,
+                              isError: true,
+                            );
+                          }
+                        } catch (e) {
+                          if (context.mounted) {
+                            showAppSnackBar(
+                              context,
+                              e.toString(),
+                              isError: true,
+                            );
+                          }
+                        }
+                      },
                     ),
                 ],
               );
