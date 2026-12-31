@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
@@ -95,69 +96,107 @@ class _AdminCustomerDetailScreenState
             return ListView(
               padding: const EdgeInsets.all(16),
               children: [
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Container(
-                              width: 44,
-                              height: 44,
-                              decoration: BoxDecoration(
-                                color: AppColors.primary,
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                              alignment: Alignment.center,
-                              child: Text(
-                                initials.isEmpty ? 'C' : initials,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w800,
-                                  fontSize: 15,
-                                ),
+                Container(
+                  padding: const EdgeInsets.all(18),
+                  decoration: BoxDecoration(
+                    gradient: AppColors.heroGradient,
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.22),
+                        blurRadius: 16,
+                        offset: const Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 48,
+                            height: 48,
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.16),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: Colors.white24),
+                            ),
+                            alignment: Alignment.center,
+                            child: Text(
+                              initials.isEmpty ? 'C' : initials,
+                              style: const TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 16,
                               ),
                             ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          displayName,
-                                          style: const TextStyle(
-                                            fontSize: 17,
-                                            fontWeight: FontWeight.w800,
-                                          ),
+                          ),
+                          const SizedBox(width: 12),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        displayName,
+                                        style: const TextStyle(
+                                          fontSize: 18,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.white,
                                         ),
                                       ),
-                                      const StatusBadge(status: 'active'),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 2),
-                                  Text(
-                                    'Contact: ${c.name} • Admin',
-                                    style: const TextStyle(
-                                      fontSize: 12,
-                                      color: AppColors.textMuted,
                                     ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 10,
+                                        vertical: 4,
+                                      ),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFF10B981)
+                                            .withValues(alpha: 0.22),
+                                        borderRadius: BorderRadius.circular(99),
+                                        border: Border.all(
+                                          color: const Color(0xFF34D399)
+                                              .withValues(alpha: 0.5),
+                                        ),
+                                      ),
+                                      child: const Text(
+                                        '• Active',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: Color(0xFFA7F3D0),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  'Contact: ${c.name} • Admin',
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    color: Colors.white70,
                                   ),
-                                ],
-                              ),
+                                ),
+                              ],
                             ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            FilledButton.icon(
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 16),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                backgroundColor: Colors.white,
+                                foregroundColor: AppColors.primaryDark,
+                                minimumSize: const Size(0, 40),
+                              ),
                               onPressed: () {
                                 if (clientInvoices.isNotEmpty) {
                                   context.push(
@@ -175,7 +214,15 @@ class _AdminCustomerDetailScreenState
                               icon: const Icon(Icons.check, size: 16),
                               label: const Text('Mark as Paid'),
                             ),
-                            OutlinedButton.icon(
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: Colors.white,
+                                side: const BorderSide(color: Colors.white38),
+                                minimumSize: const Size(0, 40),
+                              ),
                               onPressed: () => Navigator.of(context).push(
                                 MaterialPageRoute<void>(
                                   builder: (_) =>
@@ -185,10 +232,10 @@ class _AdminCustomerDetailScreenState
                               icon: const Icon(Icons.add, size: 16),
                               label: const Text('New project'),
                             ),
-                          ],
-                        ),
-                      ],
-                    ),
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -231,12 +278,34 @@ class _AdminCustomerDetailScreenState
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 12),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            const Text(
+                              'Collection progress',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: AppColors.textMuted,
+                              ),
+                            ),
+                            Text(
+                              '${(paidPct * 100).round()}% collected',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.success,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 6),
                         ClipRRect(
                           borderRadius: BorderRadius.circular(6),
                           child: LinearProgressIndicator(
                             value: paidPct,
-                            minHeight: 6,
+                            minHeight: 7,
                             backgroundColor: AppColors.surfaceMuted,
                             valueColor: const AlwaysStoppedAnimation(
                               AppColors.success,
@@ -257,6 +326,7 @@ class _AdminCustomerDetailScreenState
                         Row(
                           children: [
                             ChoiceChip(
+                              showCheckmark: false,
                               label: Text(
                                 'Running projects ${runningProjects.length}',
                               ),
@@ -266,6 +336,7 @@ class _AdminCustomerDetailScreenState
                             ),
                             const SizedBox(width: 8),
                             ChoiceChip(
+                              showCheckmark: false,
                               label: Text(
                                 'All projects ${clientProjects.length}',
                               ),
@@ -372,6 +443,30 @@ class _AdminCustomerDetailScreenState
                                 ],
                               ),
                             ),
+                            if ((c.phone ?? '').isNotEmpty)
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.call_outlined,
+                                  color: AppColors.success,
+                                  size: 20,
+                                ),
+                                tooltip: 'Call',
+                                onPressed: () => launchUrl(
+                                  Uri(scheme: 'tel', path: c.phone!.trim()),
+                                ),
+                              ),
+                            if ((c.email ?? '').isNotEmpty)
+                              IconButton(
+                                icon: const Icon(
+                                  Icons.mail_outline,
+                                  color: AppColors.primary,
+                                  size: 20,
+                                ),
+                                tooltip: 'Email',
+                                onPressed: () => launchUrl(
+                                  Uri(scheme: 'mailto', path: c.email!.trim()),
+                                ),
+                              ),
                           ],
                         ),
                       ],

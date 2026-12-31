@@ -24,7 +24,7 @@ class AppUpdateService {
         return (version: info.version, buildNumber: info.buildNumber);
       }
     } catch (_) {}
-    return (version: '1.0.3', buildNumber: '4');
+    return (version: '1.0.4', buildNumber: '5');
   }
 
   static Future<String> getCurrentVersionLabel() async {
@@ -46,37 +46,73 @@ class AppUpdateService {
         BaseOptions(
           connectTimeout: const Duration(seconds: 15),
           receiveTimeout: const Duration(seconds: 15),
-          headers: const {'Accept': 'application/vnd.github+json'},
+          headers: {
+            'Accept': 'application/vnd.github+json',
+            if (!kIsWeb) 'User-Agent': 'ICPG-Portal-App',
+          },
         ),
       );
-      final res = await dio.get<dynamic>(githubLatestReleaseUrl);
-      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
 
-      final raw = res.data;
-      final firstItem = (raw is List && raw.isNotEmpty) ? raw.first : raw;
-      final map = firstItem is Map
-          ? Map<String, dynamic>.from(firstItem)
-          : <String, dynamic>{};
-
-      final rawTag = (map['tag_name'] ?? '').toString().trim();
-      final latestVersion =
-          rawTag.replaceFirst(RegExp(r'^[vV]'), '').split('+').first.trim();
-      final notes = (map['body'] ?? '').toString().trim();
-
+      String rawTag = '';
+      String notes = '';
       String apkUrl = '';
-      final assets = map['assets'];
-      if (assets is List) {
-        for (final a in assets) {
-          if (a is Map) {
-            final name = (a['name'] ?? '').toString().toLowerCase();
-            final url = (a['browser_download_url'] ?? '').toString().trim();
-            if (name.endsWith('.apk') && url.isNotEmpty) {
-              apkUrl = url;
-              break;
+
+      try {
+        final res = await dio.get<dynamic>(githubLatestReleaseUrl);
+        final raw = res.data;
+        final firstItem = (raw is List && raw.isNotEmpty) ? raw.first : raw;
+        final map = firstItem is Map
+            ? Map<String, dynamic>.from(firstItem)
+            : <String, dynamic>{};
+
+        rawTag = (map['tag_name'] ?? '').toString().trim();
+        notes = (map['body'] ?? '').toString().trim();
+
+        final assets = map['assets'];
+        if (assets is List) {
+          for (final a in assets) {
+            if (a is Map) {
+              final name = (a['name'] ?? '').toString().toLowerCase();
+              final url = (a['browser_download_url'] ?? '').toString().trim();
+              if (name.endsWith('.apk') && url.isNotEmpty) {
+                apkUrl = url;
+                break;
+              }
             }
           }
         }
+      } on DioException catch (e) {
+        if (!kIsWeb && e.response?.statusCode == 403) {
+          final webRes = await Dio(
+            BaseOptions(
+              connectTimeout: const Duration(seconds: 15),
+              receiveTimeout: const Duration(seconds: 15),
+              followRedirects: true,
+              maxRedirects: 5,
+            ),
+          ).head<dynamic>(
+            'https://github.com/dilipiconicpages/ICPG-Portal/releases/latest',
+          );
+          final finalUrl = webRes.realUri.toString();
+          final tagIdx = finalUrl.indexOf('/releases/tag/');
+          if (tagIdx != -1) {
+            rawTag = Uri.decodeComponent(
+              finalUrl.substring(tagIdx + '/releases/tag/'.length),
+            ).trim();
+            if (rawTag.isNotEmpty) {
+              apkUrl =
+                  'https://github.com/dilipiconicpages/ICPG-Portal/releases/download/$rawTag/app-release.apk';
+            }
+          }
+        } else {
+          rethrow;
+        }
       }
+
+      if (context.mounted) Navigator.of(context, rootNavigator: true).pop();
+
+      final latestVersion =
+          rawTag.replaceFirst(RegExp(r'^[vV]'), '').split('+').first.trim();
 
       final hasUpdate = latestVersion.isNotEmpty &&
           _isNewerVersion(latestVersion, info.version);
@@ -112,6 +148,14 @@ class AppUpdateService {
           forceUpdate: false,
         ),
       );
+    } on DioException catch (e) {
+      if (context.mounted) {
+        Navigator.of(context, rootNavigator: true).pop();
+        final msg = e.response?.statusCode == 403
+            ? 'Update check is temporarily rate-limited by GitHub. Please try again in a few minutes.'
+            : 'Could not check for updates (${e.response?.statusCode ?? e.type.name}).';
+        showAppSnackBar(context, msg, isError: true);
+      }
     } catch (e) {
       if (context.mounted) {
         Navigator.of(context, rootNavigator: true).pop();

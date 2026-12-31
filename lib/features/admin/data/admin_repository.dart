@@ -955,5 +955,69 @@ class AdminRepository {
         ApiEndpoints.adminContentReschedule(id),
         data: {'scheduled_at': scheduledAt},
       );
+
+  Future<Map<String, dynamic>> getTeamTodaySummary() async {
+    var present = 0;
+    var late = 0;
+    var onLeave = 0;
+    var pendingLeaves = 0;
+    final today = DateTime.now().toIso8601String().split('T').first;
+
+    try {
+      final attData = await _apiClient.get(
+        ApiEndpoints.adminAttendanceDaily,
+        queryParameters: {'date': today},
+      );
+      final map = asMap(attData);
+      final summary = asMap(map['summary'] ?? map['stats'] ?? map['counts']);
+      if (summary.isNotEmpty) {
+        present = asInt(summary['present']);
+        late = asInt(summary['late']);
+        onLeave = asInt(summary['on_leave'] ?? summary['leave']);
+      } else {
+        final rows = extractMapList(
+          attData,
+          keys: const ['attendance', 'records', 'items', 'staff', 'data'],
+        );
+        for (final r in rows) {
+          final st = asString(r['status']).toLowerCase();
+          if (st == 'present' || st == 'checked_in' || st == 'working') {
+            present++;
+          } else if (st == 'late') {
+            late++;
+            present++;
+          } else if (st == 'on_leave' || st == 'leave') {
+            onLeave++;
+          }
+        }
+      }
+    } catch (_) {}
+
+    try {
+      final leavesData = await _apiClient.get(ApiEndpoints.staffLeavesApprovals);
+      final rows = extractMapList(
+        leavesData,
+        keys: const [
+          'approvals',
+          'leaves',
+          'requests',
+          'leave_requests',
+          'items',
+          'data',
+        ],
+      );
+      for (final r in rows) {
+        final st = asString(r['status']).toLowerCase();
+        if (st == 'pending') pendingLeaves++;
+      }
+    } catch (_) {}
+
+    return {
+      'present': present,
+      'late': late,
+      'on_leave': onLeave,
+      'pending_leaves': pendingLeaves,
+    };
+  }
 }
 

@@ -38,6 +38,11 @@ final _adminDashTaskStatsProvider =
   return ref.watch(adminRepositoryProvider).getTasksStats();
 });
 
+final _adminDashTeamTodayProvider =
+    FutureProvider.autoDispose<Map<String, dynamic>>((ref) {
+  return ref.watch(adminRepositoryProvider).getTeamTodaySummary();
+});
+
 class AdminDashboardScreen extends ConsumerWidget {
   const AdminDashboardScreen({super.key});
 
@@ -78,6 +83,7 @@ class AdminDashboardScreen extends ConsumerWidget {
         ref.invalidate(adminLookupsProvider);
         ref.invalidate(adminInvoicesProvider);
         ref.invalidate(adminExpensesProvider(false));
+        ref.invalidate(_adminDashTeamTodayProvider);
       },
       child: ListView(
         padding: const EdgeInsets.all(16),
@@ -405,11 +411,77 @@ class AdminDashboardScreen extends ConsumerWidget {
                       .map((e) => Map<String, dynamic>.from(e))
                       .toList() ??
                   const <Map<String, dynamic>>[];
-              final topCustomers = (breakdown['top_customers'] as List?)
+              var topCustomers = (breakdown['top_customers'] as List?)
                       ?.whereType<Map>()
                       .map((e) => Map<String, dynamic>.from(e))
                       .toList() ??
                   const <Map<String, dynamic>>[];
+              final liveInvoices = asyncInvoices.maybeWhen(
+                data: (v) => v,
+                orElse: () => const [],
+              );
+              if (topCustomers.isEmpty && liveInvoices.isNotEmpty) {
+                final byCustomer = <String, double>{};
+                for (final inv in liveInvoices) {
+                  if (inv.status.toLowerCase() == 'cancelled') continue;
+                  final paid = inv.paidAmount > 0
+                      ? inv.paidAmount
+                      : (inv.status.toLowerCase() == 'paid'
+                          ? inv.totalAmount
+                          : 0.0);
+                  if (paid <= 0) continue;
+                  final name = (inv.customerName ?? 'Customer').trim();
+                  byCustomer[name] = (byCustomer[name] ?? 0) + paid;
+                }
+                final sorted = byCustomer.entries.toList()
+                  ..sort((a, b) => b.value.compareTo(a.value));
+                topCustomers = sorted
+                    .take(5)
+                    .map(
+                      (e) => <String, dynamic>{
+                        'name': e.key,
+                        'total_paid': e.value,
+                      },
+                    )
+                    .toList();
+              }
+
+              var invoiceStatus = breakdown['invoice_status'] is Map
+                  ? Map<String, dynamic>.from(
+                      breakdown['invoice_status'] as Map,
+                    )
+                  : <String, dynamic>{};
+              final invoiceStatusAllZero = invoiceStatus.isNotEmpty &&
+                  ['invoiced', 'collected', 'outstanding', 'overdue'].every(
+                    (k) => (num.tryParse('${invoiceStatus[k] ?? 0}') ?? 0) == 0,
+                  );
+              if ((invoiceStatus.isEmpty || invoiceStatusAllZero) &&
+                  liveInvoices.isNotEmpty) {
+                final now = DateTime.now();
+                var invoiced = 0.0;
+                var collected = 0.0;
+                var outstanding = 0.0;
+                var overdue = 0.0;
+                for (final inv in liveInvoices) {
+                  if (inv.status.toLowerCase() == 'cancelled') continue;
+                  invoiced += inv.totalAmount;
+                  collected += inv.paidAmount;
+                  outstanding += inv.dueAmount;
+                  final due =
+                      inv.dueDate != null ? DateTime.tryParse(inv.dueDate!) : null;
+                  if (inv.dueAmount > 0 &&
+                      (inv.status.toLowerCase() == 'overdue' ||
+                          (due != null && due.isBefore(now)))) {
+                    overdue += inv.dueAmount;
+                  }
+                }
+                invoiceStatus = {
+                  'invoiced': _formatAdminKpiValue('₹${invoiced.round()}'),
+                  'collected': _formatAdminKpiValue('₹${collected.round()}'),
+                  'outstanding': _formatAdminKpiValue('₹${outstanding.round()}'),
+                  'overdue': _formatAdminKpiValue('₹${overdue.round()}'),
+                };
+              }
 
               return Column(
                 children: [
@@ -431,11 +503,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                   _TopCustomersCard(items: topCustomers),
                   const SizedBox(height: 12),
                   _InvoiceStatusCard(
-                    data: breakdown['invoice_status'] is Map
-                        ? Map<String, dynamic>.from(
-                            breakdown['invoice_status'] as Map,
-                          )
-                        : const {},
+                    data: invoiceStatus,
                     onOpenInvoices: () => Navigator.of(context).push(
                       MaterialPageRoute<void>(
                         builder: (_) => const AdminFinanceScreen(),
@@ -464,12 +532,23 @@ class AdminDashboardScreen extends ConsumerWidget {
                     ),
                   ),
                   const SizedBox(height: 12),
-                  _TeamTodayCard(
-                    data: breakdown['team_today'] is Map
-                        ? Map<String, dynamic>.from(
-                            breakdown['team_today'] as Map,
-                          )
-                        : const {},
+                  Builder(
+                    builder: (_) {
+                      final rawTeam = breakdown['team_today'] is Map
+                          ? Map<String, dynamic>.from(
+                              breakdown['team_today'] as Map,
+                            )
+                          : <String, dynamic>{};
+                      final allZero = ['present', 'late', 'on_leave', 'pending_leaves']
+                          .every((k) => (num.tryParse('${rawTeam[k] ?? 0}') ?? 0) == 0);
+                      final teamData = (rawTeam.isEmpty || allZero)
+                          ? ref.watch(_adminDashTeamTodayProvider).maybeWhen(
+                                data: (v) => v,
+                                orElse: () => rawTeam,
+                              )
+                          : rawTeam;
+                      return _TeamTodayCard(data: teamData);
+                    },
                   ),
                 ],
               );
@@ -930,6 +1009,75 @@ class _LeadPipelineCard extends StatelessWidget {
   }
 }
 
+class _DashCardHeader extends StatelessWidget {
+  const _DashCardHeader({
+    required this.icon,
+    required this.color,
+    required this.title,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String title;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Icon(icon, size: 17, color: color),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            title,
+            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+          ),
+        ),
+        if (trailing != null) trailing!,
+      ],
+    );
+  }
+}
+
+class _DashEmptyRow extends StatelessWidget {
+  const _DashEmptyRow({required this.icon, required this.message});
+
+  final IconData icon;
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 12),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceMuted.withValues(alpha: 0.55),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Icon(icon, size: 16, color: AppColors.textMuted),
+          const SizedBox(width: 8),
+          Text(
+            message,
+            style: const TextStyle(color: AppColors.textMuted, fontSize: 12),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _UpcomingFollowupsCard extends StatelessWidget {
   const _UpcomingFollowupsCard({
     required this.items,
@@ -947,28 +1095,20 @@ class _UpcomingFollowupsCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Upcoming follow-ups',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                ),
-                TextButton(
-                  onPressed: onViewAll,
-                  child: const Text('View all'),
-                ),
-              ],
+            _DashCardHeader(
+              icon: Icons.event_available_outlined,
+              color: AppColors.primary,
+              title: 'Upcoming follow-ups',
+              trailing: TextButton(
+                onPressed: onViewAll,
+                child: const Text('View all'),
+              ),
             ),
+            const SizedBox(height: 8),
             if (items.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 12),
-                child: Center(
-                  child: Text(
-                    'No upcoming follow-ups.',
-                    style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-                  ),
-                ),
+              const _DashEmptyRow(
+                icon: Icons.event_note_outlined,
+                message: 'No upcoming follow-ups scheduled',
               )
             else
               ...items.take(4).map(
@@ -997,21 +1137,24 @@ class _RecentActivityCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Recent activity',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            if (items.isEmpty)
-              const Text(
-                'No recent activity.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-              )
+      child: SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _DashCardHeader(
+                icon: Icons.history_rounded,
+                color: AppColors.info,
+                title: 'Recent activity',
+              ),
+              const SizedBox(height: 10),
+              if (items.isEmpty)
+                const _DashEmptyRow(
+                  icon: Icons.bolt_outlined,
+                  message: 'No recent activity yet',
+                )
             else
               ...items.take(4).map(
                     (a) => Padding(
@@ -1057,6 +1200,7 @@ class _RecentActivityCard extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -1069,39 +1213,57 @@ class _TopCustomersCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Card(
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Top paying customers',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            const SizedBox(height: 8),
-            if (items.isEmpty)
-              const Text(
-                'No customer payment data yet.',
-                style: TextStyle(color: AppColors.textMuted, fontSize: 12),
-              )
+      child: SizedBox(
+        width: double.infinity,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const _DashCardHeader(
+                icon: Icons.emoji_events_outlined,
+                color: AppColors.success,
+                title: 'Top paying customers',
+              ),
+              const SizedBox(height: 10),
+              if (items.isEmpty)
+                const _DashEmptyRow(
+                  icon: Icons.payments_outlined,
+                  message: 'No customer payment data yet',
+                )
             else
               ...items.take(5).toList().asMap().entries.map((entry) {
                 final idx = entry.key + 1;
                 final c = entry.value;
                 final name = (c['name'] ?? 'Customer').toString();
                 final company = (c['company'] ?? '').toString();
-                final total = (c['total_paid'] ?? c['amount'] ?? 0).toString();
+                final rawTotal =
+                    (c['total_paid'] ?? c['amount'] ?? 0) as num;
+                final total = rawTotal >= 1000
+                    ? '₹${(rawTotal / 1000).toStringAsFixed(rawTotal % 1000 == 0 ? 0 : 1)}K'
+                    : '₹${rawTotal.round()}';
+                final badgeBg = idx == 1
+                    ? const Color(0xFFFEF3C7)
+                    : idx == 2
+                        ? const Color(0xFFF1F5F9)
+                        : const Color(0xFFFFEDD5);
+                final badgeFg = idx == 1
+                    ? const Color(0xFFB45309)
+                    : idx == 2
+                        ? const Color(0xFF475569)
+                        : const Color(0xFFC2410C);
                 return ListTile(
                   dense: true,
                   contentPadding: EdgeInsets.zero,
                   leading: CircleAvatar(
-                    radius: 13,
-                    backgroundColor: AppColors.surfaceMuted,
+                    radius: 14,
+                    backgroundColor: badgeBg,
                     child: Text(
-                      '$idx',
-                      style: const TextStyle(
+                      '#$idx',
+                      style: TextStyle(
                         fontSize: 11,
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.w800,
+                        color: badgeFg,
                       ),
                     ),
                   ),
@@ -1121,6 +1283,7 @@ class _TopCustomersCard extends StatelessWidget {
               }),
           ],
         ),
+      ),
       ),
     );
   }
@@ -1148,55 +1311,51 @@ class _InvoiceStatusCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                const Text(
-                  'Invoice status',
-                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-                ),
-                TextButton(
-                  onPressed: onOpenInvoices,
-                  child: const Text('Open invoices'),
-                ),
-              ],
+            _DashCardHeader(
+              icon: Icons.receipt_long_outlined,
+              color: AppColors.primary,
+              title: 'Invoice status',
+              trailing: TextButton(
+                onPressed: onOpenInvoices,
+                child: const Text('Open invoices'),
+              ),
             ),
             const SizedBox(height: 8),
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 1.7,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 1.45,
               children: [
-                _PastelKpiBox(
+                KpiCard(
                   label: 'INVOICED',
                   value: invoiced,
-                  bg: const Color(0xFFEEF2FF),
-                  border: const Color(0xFFC7D2FE),
-                  fg: const Color(0xFF3730A3),
+                  icon: Icons.receipt_long_outlined,
+                  accentColor: AppColors.primary,
+                  valueColor: AppColors.primary,
                 ),
-                _PastelKpiBox(
+                KpiCard(
                   label: 'COLLECTED',
                   value: collected,
-                  bg: const Color(0xFFECFDF5),
-                  border: const Color(0xFFA7F3D0),
-                  fg: const Color(0xFF047857),
+                  icon: Icons.payments_outlined,
+                  accentColor: AppColors.success,
+                  valueColor: AppColors.success,
                 ),
-                _PastelKpiBox(
+                KpiCard(
                   label: 'OUTSTANDING',
                   value: outstanding,
-                  bg: const Color(0xFFFEF9C3),
-                  border: const Color(0xFFFDE68A),
-                  fg: const Color(0xFFB45309),
+                  icon: Icons.hourglass_bottom_outlined,
+                  accentColor: AppColors.warning,
+                  valueColor: AppColors.warning,
                 ),
-                _PastelKpiBox(
+                KpiCard(
                   label: 'OVERDUE',
                   value: overdue,
-                  bg: const Color(0xFFFEF2F2),
-                  border: const Color(0xFFFECACA),
-                  fg: const Color(0xFFB91C1C),
+                  icon: Icons.warning_amber_outlined,
+                  accentColor: AppColors.danger,
+                  valueColor: AppColors.danger,
                 ),
               ],
             ),
@@ -1306,46 +1465,47 @@ class _TeamTodayCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Team today',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            const _DashCardHeader(
+              icon: Icons.groups_outlined,
+              color: AppColors.primary,
+              title: 'Team today',
             ),
             const SizedBox(height: 12),
             GridView.count(
               crossAxisCount: 2,
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
-              crossAxisSpacing: 10,
-              mainAxisSpacing: 10,
-              childAspectRatio: 1.7,
+              crossAxisSpacing: 12,
+              mainAxisSpacing: 12,
+              childAspectRatio: 1.45,
               children: [
-                _PastelKpiBox(
+                KpiCard(
                   label: 'PRESENT',
                   value: present,
-                  bg: const Color(0xFFECFDF5),
-                  border: const Color(0xFFA7F3D0),
-                  fg: const Color(0xFF047857),
+                  icon: Icons.check_circle_outline,
+                  accentColor: AppColors.success,
+                  valueColor: AppColors.success,
                 ),
-                _PastelKpiBox(
+                KpiCard(
                   label: 'LATE',
                   value: late,
-                  bg: const Color(0xFFFEF9C3),
-                  border: const Color(0xFFFDE68A),
-                  fg: const Color(0xFFB45309),
+                  icon: Icons.schedule_outlined,
+                  accentColor: AppColors.warning,
+                  valueColor: AppColors.warning,
                 ),
-                _PastelKpiBox(
+                KpiCard(
                   label: 'ON LEAVE',
                   value: onLeave,
-                  bg: const Color(0xFFEEF2FF),
-                  border: const Color(0xFFC7D2FE),
-                  fg: const Color(0xFF3730A3),
+                  icon: Icons.beach_access_outlined,
+                  accentColor: AppColors.primary,
+                  valueColor: AppColors.primary,
                 ),
-                _PastelKpiBox(
+                KpiCard(
                   label: 'PENDING LEAVES',
                   value: pendingLeaves,
-                  bg: const Color(0xFFFEF2F2),
-                  border: const Color(0xFFFECACA),
-                  fg: const Color(0xFFB91C1C),
+                  icon: Icons.pending_actions_outlined,
+                  accentColor: AppColors.danger,
+                  valueColor: AppColors.danger,
                 ),
               ],
             ),

@@ -701,9 +701,46 @@ class _AdminLeadsTabState extends ConsumerState<_AdminLeadsTab> {
             children: [
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 2),
+                padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
                 child: Row(
                   children: [
+                    ChoiceChip(
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      showCheckmark: false,
+                      label: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.description_outlined, size: 15),
+                          SizedBox(width: 6),
+                          Text('Sheets 1'),
+                        ],
+                      ),
+                      selected: _subView == 'sheets',
+                      onSelected: (_) => _setSubView('sheets'),
+                    ),
+                    const SizedBox(width: 8),
+                    ChoiceChip(
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      visualDensity: VisualDensity.compact,
+                      showCheckmark: false,
+                      label: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.trending_up, size: 15),
+                          SizedBox(width: 6),
+                          Text('All Leads'),
+                        ],
+                      ),
+                      selected: _subView == 'all',
+                      onSelected: (_) => _setSubView('all'),
+                    ),
+                    Container(
+                      height: 20,
+                      width: 1,
+                      margin: const EdgeInsets.symmetric(horizontal: 10),
+                      color: AppColors.border,
+                    ),
                     ActionChip(
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       visualDensity: VisualDensity.compact,
@@ -746,45 +783,6 @@ class _AdminLeadsTabState extends ConsumerState<_AdminLeadsTab> {
                       avatar: const Icon(Icons.add, size: 16),
                       label: const Text('New lead sheet'),
                       onPressed: () => _openNewLeadSheet(context, ref),
-                    ),
-                  ],
-                ),
-              ),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                child: Row(
-                  children: [
-                    ChoiceChip(
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                      showCheckmark: false,
-                      label: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.description_outlined, size: 15),
-                          SizedBox(width: 6),
-                          Text('Sheets 1'),
-                        ],
-                      ),
-                      selected: _subView == 'sheets',
-                      onSelected: (_) => _setSubView('sheets'),
-                    ),
-                    const SizedBox(width: 8),
-                    ChoiceChip(
-                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      visualDensity: VisualDensity.compact,
-                      showCheckmark: false,
-                      label: const Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Icon(Icons.trending_up, size: 15),
-                          SizedBox(width: 6),
-                          Text('All Leads'),
-                        ],
-                      ),
-                      selected: _subView == 'all',
-                      onSelected: (_) => _setSubView('all'),
                     ),
                   ],
                 ),
@@ -1027,69 +1025,7 @@ class _AdminLeadsTabState extends ConsumerState<_AdminLeadsTab> {
                 )
               else ...[
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 2),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: _LeadSummaryPill(
-                        label: 'LEADS',
-                        value: '$totalLeads',
-                        color: AppColors.primary,
-                        bg: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _LeadSummaryPill(
-                        label: 'OPEN',
-                        value: '$openCount',
-                        color: AppColors.info,
-                        bg: Colors.white,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _LeadSummaryPill(
-                        label: 'WON',
-                        value: '$wonCount',
-                        color: AppColors.success,
-                        bg: const Color(0xFFECFDF5),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (totalLeads > 0)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 2),
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: SizedBox(
-                      height: 6,
-                      child: Row(
-                        children: [
-                          if (openCount > 0)
-                            Expanded(
-                              flex: openCount,
-                              child: Container(color: AppColors.primary),
-                            ),
-                          if (wonCount > 0)
-                            Expanded(
-                              flex: wonCount,
-                              child: Container(color: AppColors.success),
-                            ),
-                          if (totalLeads - openCount - wonCount > 0)
-                            Expanded(
-                              flex: totalLeads - openCount - wonCount,
-                              child: Container(color: AppColors.danger),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 6),
                 child: TextField(
                   controller: _searchCtrl,
                   onChanged: (v) => setState(() => _query = v.trim()),
@@ -1102,7 +1038,7 @@ class _AdminLeadsTabState extends ConsumerState<_AdminLeadsTab> {
               ),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+                padding: const EdgeInsets.fromLTRB(16, 2, 16, 8),
                 child: Row(
                   children: statuses.map((s) {
                     return Padding(
@@ -1120,17 +1056,91 @@ class _AdminLeadsTabState extends ConsumerState<_AdminLeadsTab> {
                 ),
               ),
               Expanded(
-                child: filtered.isEmpty
-                    ? const EmptyStateView(
-                        title: 'No matching leads',
-                        icon: Icons.leaderboard_outlined,
-                      )
-                    : ListView.separated(
-                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
-                        itemCount: filtered.length,
-                        separatorBuilder: (_, _) => const SizedBox(height: 10),
-                        itemBuilder: (context, idx) {
-                          final lead = filtered[idx];
+                child: ListView.separated(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
+                  itemCount: filtered.isEmpty ? 2 : filtered.length + 1,
+                  separatorBuilder: (_, _) => const SizedBox(height: 10),
+                  itemBuilder: (context, rawIdx) {
+                    if (rawIdx == 0) {
+                      return Column(
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(
+                                child: _LeadSummaryPill(
+                                  label: 'LEADS',
+                                  value: '$totalLeads',
+                                  color: AppColors.primary,
+                                  bg: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _LeadSummaryPill(
+                                  label: 'OPEN',
+                                  value: '$openCount',
+                                  color: AppColors.info,
+                                  bg: Colors.white,
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: _LeadSummaryPill(
+                                  label: 'WON',
+                                  value: '$wonCount',
+                                  color: AppColors.success,
+                                  bg: const Color(0xFFECFDF5),
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (totalLeads > 0) ...[
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(6),
+                              child: SizedBox(
+                                height: 6,
+                                child: Row(
+                                  children: [
+                                    if (openCount > 0)
+                                      Expanded(
+                                        flex: openCount,
+                                        child: Container(
+                                          color: AppColors.primary,
+                                        ),
+                                      ),
+                                    if (wonCount > 0)
+                                      Expanded(
+                                        flex: wonCount,
+                                        child: Container(
+                                          color: AppColors.success,
+                                        ),
+                                      ),
+                                    if (totalLeads - openCount - wonCount > 0)
+                                      Expanded(
+                                        flex: totalLeads - openCount - wonCount,
+                                        child: Container(
+                                          color: AppColors.danger,
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ],
+                        ],
+                      );
+                    }
+                    if (filtered.isEmpty) {
+                      return const Padding(
+                        padding: EdgeInsets.only(top: 24),
+                        child: EmptyStateView(
+                          title: 'No matching leads',
+                          icon: Icons.leaderboard_outlined,
+                        ),
+                      );
+                    }
+                    final lead = filtered[rawIdx - 1];
                           final contactLine = [lead.company, lead.phone]
                               .where((e) => e != null && e.trim().isNotEmpty)
                               .join(' • ');
@@ -1670,53 +1680,6 @@ class _AdminCustomersTabState extends ConsumerState<_AdminCustomersTab> {
                                           ),
                                         ),
                                         child: const Text('Open →'),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(
-                                          Icons.delete_outline,
-                                          color: AppColors.danger,
-                                          size: 20,
-                                        ),
-                                        onPressed: () async {
-                                          final ok = await showConfirmDialog(
-                                            context,
-                                            title: 'Delete Customer',
-                                            message: 'Delete $displayName?',
-                                            confirmLabel: 'Delete',
-                                            destructive: true,
-                                          );
-                                          if (!ok) return;
-                                          try {
-                                            await ref
-                                                .read(adminRepositoryProvider)
-                                                .deleteCustomer(c.id);
-                                            ref.invalidate(
-                                              adminCustomersProvider,
-                                            );
-                                            if (context.mounted) {
-                                              showAppSnackBar(
-                                                context,
-                                                'Customer deleted.',
-                                              );
-                                            }
-                                          } on ApiException catch (e) {
-                                            if (context.mounted) {
-                                              showAppSnackBar(
-                                                context,
-                                                e.detailedMessage,
-                                                isError: true,
-                                              );
-                                            }
-                                          } catch (e) {
-                                            if (context.mounted) {
-                                              showAppSnackBar(
-                                                context,
-                                                e.toString(),
-                                                isError: true,
-                                              );
-                                            }
-                                          }
-                                        },
                                       ),
                                     ],
                                   ),

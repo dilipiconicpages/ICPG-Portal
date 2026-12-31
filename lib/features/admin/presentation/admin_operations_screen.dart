@@ -283,72 +283,85 @@ class _AdminProjectsTabState extends ConsumerState<_AdminProjectsTab> {
                 ),
               ),
               const SizedBox(height: 10),
-              TextField(
-                controller: _searchCtrl,
-                onChanged: (v) => setState(() => _query = v.trim()),
-                decoration: const InputDecoration(
-                  hintText: 'Search project or client...',
-                  prefixIcon: Icon(Icons.search, size: 18),
-                  isDense: true,
-                ),
-              ),
-              if (departments.isNotEmpty) ...[
-                const SizedBox(height: 8),
-                InkWell(
-                  onTap: () async {
-                    final picked = await showModalBottomSheet<String>(
-                      context: context,
-                      shape: const RoundedRectangleBorder(
-                        borderRadius:
-                            BorderRadius.vertical(top: Radius.circular(20)),
+              Row(
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextField(
+                      controller: _searchCtrl,
+                      onChanged: (v) => setState(() => _query = v.trim()),
+                      decoration: const InputDecoration(
+                        hintText: 'Search project...',
+                        prefixIcon: Icon(Icons.search, size: 18),
+                        isDense: true,
                       ),
-                      builder: (mCtx) => SafeArea(
-                        child: ListView(
-                          shrinkWrap: true,
-                          children: [
-                            ListTile(
-                              title: const Text('All departments'),
-                              trailing: _departmentFilter == 'all'
-                                  ? const Icon(
-                                      Icons.check,
-                                      color: AppColors.primary,
-                                    )
-                                  : null,
-                              onTap: () => Navigator.pop(mCtx, 'all'),
-                            ),
-                            ...departments.map(
-                              (d) => ListTile(
-                                title: Text(d),
-                                trailing: _departmentFilter == d
-                                    ? const Icon(
-                                        Icons.check,
-                                        color: AppColors.primary,
-                                      )
-                                    : null,
-                                onTap: () => Navigator.pop(mCtx, d),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                    if (picked != null && mounted) {
-                      setState(() => _departmentFilter = picked);
-                    }
-                  },
-                  child: InputDecorator(
-                    decoration: const InputDecoration(
-                      isDense: true,
-                      suffixIcon: Icon(Icons.keyboard_arrow_down),
-                    ),
-                    child: Text(
-                      _departmentFilter == 'all'
-                          ? 'All departments'
-                          : _departmentFilter,
                     ),
                   ),
-                ),
-              ],
+                  if (departments.isNotEmpty) ...[
+                    const SizedBox(width: 8),
+                    Expanded(
+                      flex: 2,
+                      child: InkWell(
+                        onTap: () async {
+                          final picked = await showModalBottomSheet<String>(
+                            context: context,
+                            shape: const RoundedRectangleBorder(
+                              borderRadius: BorderRadius.vertical(
+                                top: Radius.circular(20),
+                              ),
+                            ),
+                            builder: (mCtx) => SafeArea(
+                              child: ListView(
+                                shrinkWrap: true,
+                                children: [
+                                  ListTile(
+                                    title: const Text('All departments'),
+                                    trailing: _departmentFilter == 'all'
+                                        ? const Icon(
+                                            Icons.check,
+                                            color: AppColors.primary,
+                                          )
+                                        : null,
+                                    onTap: () => Navigator.pop(mCtx, 'all'),
+                                  ),
+                                  ...departments.map(
+                                    (d) => ListTile(
+                                      title: Text(d),
+                                      trailing: _departmentFilter == d
+                                          ? const Icon(
+                                              Icons.check,
+                                              color: AppColors.primary,
+                                            )
+                                          : null,
+                                      onTap: () => Navigator.pop(mCtx, d),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                          if (picked != null && mounted) {
+                            setState(() => _departmentFilter = picked);
+                          }
+                        },
+                        child: InputDecorator(
+                          decoration: const InputDecoration(
+                            isDense: true,
+                            suffixIcon: Icon(Icons.keyboard_arrow_down),
+                          ),
+                          child: Text(
+                            _departmentFilter == 'all'
+                                ? 'All depts'
+                                : _departmentFilter,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
               const SizedBox(height: 12),
               if (filtered.isEmpty)
                 const EmptyStateView(
