@@ -758,8 +758,15 @@ class _AdminLeadsTabState extends ConsumerState<_AdminLeadsTab> {
                     ChoiceChip(
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Icons.description_outlined, size: 15),
-                      label: const Text('Sheets 1'),
+                      showCheckmark: false,
+                      label: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.description_outlined, size: 15),
+                          SizedBox(width: 6),
+                          Text('Sheets 1'),
+                        ],
+                      ),
                       selected: _subView == 'sheets',
                       onSelected: (_) => _setSubView('sheets'),
                     ),
@@ -767,8 +774,15 @@ class _AdminLeadsTabState extends ConsumerState<_AdminLeadsTab> {
                     ChoiceChip(
                       materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       visualDensity: VisualDensity.compact,
-                      avatar: const Icon(Icons.trending_up, size: 15),
-                      label: const Text('All Leads'),
+                      showCheckmark: false,
+                      label: const Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.trending_up, size: 15),
+                          SizedBox(width: 6),
+                          Text('All Leads'),
+                        ],
+                      ),
                       selected: _subView == 'all',
                       onSelected: (_) => _setSubView('all'),
                     ),
@@ -1672,12 +1686,36 @@ class _AdminCustomersTabState extends ConsumerState<_AdminCustomersTab> {
                                             destructive: true,
                                           );
                                           if (!ok) return;
-                                          await ref
-                                              .read(adminRepositoryProvider)
-                                              .deleteCustomer(c.id);
-                                          ref.invalidate(
-                                            adminCustomersProvider,
-                                          );
+                                          try {
+                                            await ref
+                                                .read(adminRepositoryProvider)
+                                                .deleteCustomer(c.id);
+                                            ref.invalidate(
+                                              adminCustomersProvider,
+                                            );
+                                            if (context.mounted) {
+                                              showAppSnackBar(
+                                                context,
+                                                'Customer deleted.',
+                                              );
+                                            }
+                                          } on ApiException catch (e) {
+                                            if (context.mounted) {
+                                              showAppSnackBar(
+                                                context,
+                                                e.detailedMessage,
+                                                isError: true,
+                                              );
+                                            }
+                                          } catch (e) {
+                                            if (context.mounted) {
+                                              showAppSnackBar(
+                                                context,
+                                                e.toString(),
+                                                isError: true,
+                                              );
+                                            }
+                                          }
                                         },
                                       ),
                                     ],
@@ -1865,11 +1903,24 @@ class _AdminLeadDetailScreenState extends ConsumerState<AdminLeadDetailScreen> {
                 destructive: true,
               );
               if (!ok || !context.mounted) return;
-              await ref
-                  .read(adminRepositoryProvider)
-                  .deleteLead(widget.leadId);
-              ref.invalidate(adminLeadsProvider);
-              if (context.mounted) context.pop();
+              try {
+                await ref
+                    .read(adminRepositoryProvider)
+                    .deleteLead(widget.leadId);
+                ref.invalidate(adminLeadsProvider);
+                if (context.mounted) {
+                  showAppSnackBar(context, 'Lead deleted successfully.');
+                  context.pop();
+                }
+              } on ApiException catch (e) {
+                if (context.mounted) {
+                  showAppSnackBar(context, e.detailedMessage, isError: true);
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  showAppSnackBar(context, e.toString(), isError: true);
+                }
+              }
             },
           ),
         ],
@@ -2093,6 +2144,7 @@ class _AdminEditLeadScreenState extends ConsumerState<AdminEditLeadScreen> {
   late final TextEditingController _phoneCtrl;
   late final TextEditingController _compCtrl;
   final List<TextEditingController> _extraPhones = [];
+  final List<FocusNode> _extraPhoneFocusNodes = [];
   String? _source;
   late String _status;
   String _sheet = 'General / Unsorted Leads';
@@ -2131,6 +2183,9 @@ class _AdminEditLeadScreenState extends ConsumerState<AdminEditLeadScreen> {
     _compCtrl.dispose();
     for (final c in _extraPhones) {
       c.dispose();
+    }
+    for (final f in _extraPhoneFocusNodes) {
+      f.dispose();
     }
     super.dispose();
   }
@@ -2235,6 +2290,7 @@ class _AdminEditLeadScreenState extends ConsumerState<AdminEditLeadScreen> {
                   TextFormField(
                     controller: _phoneCtrl,
                     keyboardType: TextInputType.phone,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     decoration: const InputDecoration(
                       labelText: 'Phone / Mobile Number',
                       hintText: 'e.g. +91 98765 43210',
@@ -2256,9 +2312,16 @@ class _AdminEditLeadScreenState extends ConsumerState<AdminEditLeadScreen> {
                         minimumSize: const Size(0, 32),
                         padding: const EdgeInsets.symmetric(horizontal: 10),
                       ),
-                      onPressed: () => setState(
-                        () => _extraPhones.add(TextEditingController()),
-                      ),
+                      onPressed: () {
+                        final node = FocusNode();
+                        setState(() {
+                          _extraPhones.add(TextEditingController());
+                          _extraPhoneFocusNodes.add(node);
+                        });
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (mounted) node.requestFocus();
+                        });
+                      },
                       icon: const Icon(Icons.add, size: 15),
                       label: const Text('Add number'),
                     ),
@@ -2271,6 +2334,11 @@ class _AdminEditLeadScreenState extends ConsumerState<AdminEditLeadScreen> {
                       Expanded(
                         child: TextField(
                           controller: _extraPhones[i],
+                          focusNode: _extraPhoneFocusNodes[i],
+                          keyboardType: TextInputType.phone,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.digitsOnly,
+                          ],
                           decoration: InputDecoration(
                             labelText: 'Additional Number ${i + 1}',
                           ),
@@ -2281,6 +2349,8 @@ class _AdminEditLeadScreenState extends ConsumerState<AdminEditLeadScreen> {
                         onPressed: () => setState(() {
                           _extraPhones[i].dispose();
                           _extraPhones.removeAt(i);
+                          _extraPhoneFocusNodes[i].dispose();
+                          _extraPhoneFocusNodes.removeAt(i);
                         }),
                       ),
                     ],
@@ -2507,6 +2577,8 @@ Future<void> _openEditLead(
               const SizedBox(height: 10),
               TextField(
                 controller: phoneCtrl,
+                keyboardType: TextInputType.phone,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                 decoration:
                     const InputDecoration(labelText: 'Phone / Mobile Number'),
               ),

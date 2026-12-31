@@ -1826,9 +1826,28 @@ class _AdminCreateProjectScreenState
     }
   }
 
+  String _titleCase(String raw) {
+    return raw
+        .replaceAll('_', ' ')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .map(
+          (w) => w
+              .split('/')
+              .map(
+                (p) => p.isEmpty
+                    ? p
+                    : p[0].toUpperCase() + p.substring(1).toLowerCase(),
+              )
+              .join('/'),
+        )
+        .join(' ');
+  }
+
   Future<void> _pickLead() async {
-    if (_department == null) return;
     final searchCtrl = TextEditingController();
+    var deptFilter = _department ?? 'all';
     final picked = await showModalBottomSheet<(int, String)>(
       context: context,
       isScrollControlled: true,
@@ -1842,11 +1861,21 @@ class _AdminCreateProjectScreenState
                   data: (m) => m,
                   orElse: () => const <Map<String, dynamic>>[],
                 );
-            final deptTeam = allTeam.where((s) {
-              final d = (s['department'] ?? '').toString().toLowerCase().trim();
-              return d.isEmpty || d == _department;
-            }).toList();
-            final list = deptTeam.isNotEmpty ? deptTeam : allTeam;
+            final depts = allTeam
+                .map((s) => (s['department'] ?? '').toString().trim())
+                .where((d) => d.isNotEmpty)
+                .toSet()
+                .toList()
+              ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+            final list = deptFilter == 'all'
+                ? allTeam
+                : allTeam.where((s) {
+                    final d = (s['department'] ?? '')
+                        .toString()
+                        .toLowerCase()
+                        .trim();
+                    return d == deptFilter.toLowerCase().trim();
+                  }).toList();
             final q = searchCtrl.text.trim().toLowerCase();
             final filtered = q.isEmpty
                 ? list
@@ -1859,11 +1888,11 @@ class _AdminCreateProjectScreenState
                     )
                     .toList();
             return SizedBox(
-              height: MediaQuery.of(pCtx).size.height * 0.55,
+              height: MediaQuery.of(pCtx).size.height * 0.6,
               child: Column(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                     child: TextField(
                       controller: searchCtrl,
                       onChanged: (_) => setPickState(() {}),
@@ -1874,6 +1903,38 @@ class _AdminCreateProjectScreenState
                       ),
                     ),
                   ),
+                  if (depts.isNotEmpty)
+                    SizedBox(
+                      height: 40,
+                      child: ListView(
+                        scrollDirection: Axis.horizontal,
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: const Text('All'),
+                              selected: deptFilter == 'all',
+                              onSelected: (_) =>
+                                  setPickState(() => deptFilter = 'all'),
+                            ),
+                          ),
+                          ...depts.map((d) {
+                            final key = d.toLowerCase();
+                            return Padding(
+                              padding: const EdgeInsets.only(right: 6),
+                              child: ChoiceChip(
+                                label: Text(_titleCase(d)),
+                                selected: deptFilter.toLowerCase() == key,
+                                onSelected: (_) =>
+                                    setPickState(() => deptFilter = key),
+                              ),
+                            );
+                          }),
+                        ],
+                      ),
+                    ),
+                  const SizedBox(height: 4),
                   Expanded(
                     child: ListView(
                       children: [
@@ -1888,6 +1949,13 @@ class _AdminCreateProjectScreenState
                         ...filtered.map((s) {
                           final id = (s['id'] as num?)?.toInt() ?? 0;
                           final name = (s['name'] ?? 'Member').toString();
+                          final rawRole = (s['designation'] ??
+                                  s['department'] ??
+                                  s['role'] ??
+                                  '')
+                              .toString()
+                              .trim();
+                          final role = _titleCase(rawRole);
                           final avatar =
                               (s['avatar_url'] ?? s['avatar'] ?? '').toString();
                           return ListTile(
@@ -1903,6 +1971,15 @@ class _AdminCreateProjectScreenState
                                   : null,
                             ),
                             title: Text(name),
+                            subtitle: role.isNotEmpty
+                                ? Text(
+                                    role,
+                                    style: const TextStyle(
+                                      fontSize: 12,
+                                      color: AppColors.textMuted,
+                                    ),
+                                  )
+                                : null,
                             trailing: _leadId == id
                                 ? const Icon(
                                     Icons.check,
@@ -2131,18 +2208,16 @@ class _AdminCreateProjectScreenState
                     ),
                     const SizedBox(height: 12),
                     InkWell(
-                      onTap: _department == null ? null : _pickLead,
+                      onTap: _pickLead,
                       child: InputDecorator(
                         decoration: const InputDecoration(
                           labelText: 'Project Lead',
                           suffixIcon: Icon(Icons.keyboard_arrow_down),
                         ),
                         child: Text(
-                          _department == null
-                              ? 'Choose department first'
-                              : (_leadName ?? 'Unassigned'),
+                          _leadName ?? 'Select project lead...',
                           style: TextStyle(
-                            color: _department == null || _leadName == null
+                            color: _leadName == null
                                 ? AppColors.textMuted
                                 : AppColors.textPrimary,
                           ),

@@ -562,6 +562,7 @@ Future<bool> showConfirmDialog(
   required String title,
   required String message,
   String confirmLabel = 'Confirm',
+  String cancelLabel = 'Cancel',
   bool destructive = false,
 }) async {
   final result = await showDialog<bool>(
@@ -575,7 +576,11 @@ Future<bool> showConfirmDialog(
             Expanded(
               child: OutlinedButton(
                 onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Cancel'),
+                child: Text(
+                  cancelLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -585,7 +590,11 @@ Future<bool> showConfirmDialog(
                     ? FilledButton.styleFrom(backgroundColor: AppColors.danger)
                     : null,
                 onPressed: () => Navigator.of(ctx).pop(true),
-                child: Text(confirmLabel),
+                child: Text(
+                  confirmLabel,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
             ),
           ],

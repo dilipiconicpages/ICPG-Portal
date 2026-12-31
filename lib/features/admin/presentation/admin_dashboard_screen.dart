@@ -48,11 +48,26 @@ class AdminDashboardScreen extends ConsumerWidget {
     return 'Good evening';
   }
 
+  String _formatAdminKpiValue(String raw) {
+    final trimmed = raw.trim();
+    final hasRupee = trimmed.startsWith('₹');
+    final cleaned = trimmed.replaceAll(RegExp(r'[₹,\s]'), '');
+    final numVal = double.tryParse(cleaned);
+    if (numVal == null || numVal.abs() < 1000) return raw;
+    final k = numVal / 1000;
+    final formatted = (k * 10).round() % 10 == 0
+        ? '${k.round()}K'
+        : '${k.toStringAsFixed(1)}K';
+    return hasRupee ? '₹$formatted' : formatted;
+  }
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final user = ref.watch(authProvider).user;
     final asyncDash = ref.watch(adminDashboardProvider);
     final asyncBreakdown = ref.watch(adminDashboardBreakdownProvider);
+    final asyncInvoices = ref.watch(adminInvoicesProvider);
+    final asyncExpenses = ref.watch(adminExpensesProvider(false));
 
     final firstName = (user?.name ?? 'Admin').trim().split(' ').first;
 
@@ -61,6 +76,8 @@ class AdminDashboardScreen extends ConsumerWidget {
         ref.invalidate(adminDashboardProvider);
         ref.invalidate(adminDashboardBreakdownProvider);
         ref.invalidate(adminLookupsProvider);
+        ref.invalidate(adminInvoicesProvider);
+        ref.invalidate(adminExpensesProvider(false));
       },
       child: ListView(
         padding: const EdgeInsets.all(16),
@@ -171,7 +188,7 @@ class AdminDashboardScreen extends ConsumerWidget {
                       final style = _adminKpiStyleFor(kpi.label);
                       return KpiCard(
                         label: kpi.label,
-                        value: kpi.value,
+                        value: _formatAdminKpiValue(kpi.value),
                         subtitle: kpi.subtitle,
                         icon: style.icon,
                         accentColor: style.color,
@@ -274,11 +291,79 @@ class AdminDashboardScreen extends ConsumerWidget {
           const SizedBox(height: 18),
           asyncBreakdown.maybeWhen(
             data: (breakdown) {
-              final revExp = (breakdown['revenue_vs_expenses'] as List?)
+              var revExp = (breakdown['revenue_vs_expenses'] as List?)
                       ?.whereType<Map>()
                       .map((e) => Map<String, dynamic>.from(e))
                       .toList() ??
                   const <Map<String, dynamic>>[];
+              if (revExp.isEmpty) {
+                final invoices = asyncInvoices.maybeWhen(
+                  data: (v) => v,
+                  orElse: () => const [],
+                );
+                final expenses = asyncExpenses.maybeWhen(
+                  data: (v) => v,
+                  orElse: () => const [],
+                );
+                if (invoices.isNotEmpty || expenses.isNotEmpty) {
+                  final now = DateTime.now();
+                  final months = List.generate(6, (i) {
+                    final d = DateTime(now.year, now.month - (5 - i), 1);
+                    return (
+                      key: '${d.year}-${d.month.toString().padLeft(2, '0')}',
+                      label: DateFormat('MMM').format(d),
+                    );
+                  });
+                  final revByMonth = <String, double>{
+                    for (final m in months) m.key: 0,
+                  };
+                  final expByMonth = <String, double>{
+                    for (final m in months) m.key: 0,
+                  };
+                  for (final inv in invoices) {
+                    if (inv.status.toLowerCase() == 'cancelled') continue;
+                    final rawDate = inv.issueDate ?? inv.dueDate;
+                    final dt =
+                        rawDate != null ? DateTime.tryParse(rawDate) : null;
+                    if (dt == null) continue;
+                    final key =
+                        '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
+                    if (revByMonth.containsKey(key)) {
+                      final rev = inv.paidAmount > 0
+                          ? inv.paidAmount
+                          : (inv.status.toLowerCase() == 'paid'
+                              ? inv.totalAmount
+                              : 0.0);
+                      revByMonth[key] = revByMonth[key]! + rev;
+                    }
+                  }
+                  for (final exp in expenses) {
+                    if (exp.status.toLowerCase() == 'rejected') continue;
+                    final dt = exp.expenseDate != null
+                        ? DateTime.tryParse(exp.expenseDate!)
+                        : null;
+                    if (dt == null) continue;
+                    final key =
+                        '${dt.year}-${dt.month.toString().padLeft(2, '0')}';
+                    if (expByMonth.containsKey(key)) {
+                      expByMonth[key] = expByMonth[key]! + exp.amount;
+                    }
+                  }
+                  final hasAny = revByMonth.values.any((v) => v > 0) ||
+                      expByMonth.values.any((v) => v > 0);
+                  if (hasAny) {
+                    revExp = months
+                        .map(
+                          (m) => <String, dynamic>{
+                            'month': m.label,
+                            'revenue': revByMonth[m.key] ?? 0,
+                            'expenses': expByMonth[m.key] ?? 0,
+                          },
+                        )
+                        .toList();
+                  }
+                }
+              }
               final pipelineFromApi = ref
                   .watch(_adminDashLeadStatsProvider)
                   .maybeWhen(
@@ -579,13 +664,35 @@ class _RevenueVsExpensesCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Revenue vs expenses',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
-            ),
-            const Text(
-              'Last 6 months',
-              style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+            Row(
+              children: [
+                const Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        'Revenue vs expenses',
+                        style: TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      Text(
+                        'Last 6 months',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textMuted,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (items.isNotEmpty) ...[
+                  _LegendDot(color: AppColors.primary, label: 'Rev'),
+                  const SizedBox(width: 10),
+                  _LegendDot(color: AppColors.warning, label: 'Exp'),
+                ],
+              ],
             ),
             const SizedBox(height: 14),
             if (items.isEmpty)
@@ -653,10 +760,47 @@ class _RevenueVsExpensesCard extends StatelessWidget {
   }
 }
 
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 4),
+        Text(
+          label,
+          style: const TextStyle(fontSize: 11, color: AppColors.textMuted),
+        ),
+      ],
+    );
+  }
+}
+
 class _LeadPipelineCard extends StatelessWidget {
   const _LeadPipelineCard({required this.items});
 
   final List<Map<String, dynamic>> items;
+
+  String _formatLabel(String raw) {
+    final words = raw
+        .replaceAll('_', ' ')
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty);
+    return words
+        .map((w) => w[0].toUpperCase() + w.substring(1).toLowerCase())
+        .join(' ');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -673,6 +817,10 @@ class _LeadPipelineCard extends StatelessWidget {
       final c = (e['count'] as num?)?.toInt() ?? 0;
       return c > prev ? c : prev;
     });
+    final totalCount = items.fold<int>(
+      0,
+      (prev, e) => prev + ((e['count'] as num?)?.toInt() ?? 0),
+    );
 
     return Card(
       child: Padding(
@@ -680,11 +828,25 @@ class _LeadPipelineCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Text(
-              'Lead pipeline',
-              style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                const Text(
+                  'Lead pipeline',
+                  style: TextStyle(fontSize: 15, fontWeight: FontWeight.w700),
+                ),
+                if (totalCount > 0)
+                  Text(
+                    '$totalCount total',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textMuted,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+              ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             if (items.isEmpty)
               const Text(
                 'No pipeline data yet.',
@@ -694,54 +856,70 @@ class _LeadPipelineCard extends StatelessWidget {
               ...items.asMap().entries.map((entry) {
                 final idx = entry.key;
                 final s = entry.value;
-                final label = (s['stage'] ?? s['status'] ?? 'Stage')
-                    .toString()
-                    .replaceAll('_', ' ');
+                final label = _formatLabel(
+                  (s['stage'] ?? s['status'] ?? 'Stage').toString(),
+                );
                 final count = (s['count'] as num?)?.toInt() ?? 0;
                 final color = stageColors[idx % stageColors.length];
+                final ratio = count == 0
+                    ? 0.0
+                    : (count / maxCount).clamp(0.03, 1.0);
                 return Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final w = (count / maxCount) * constraints.maxWidth;
-                      return Container(
-                        width: w.clamp(130.0, constraints.maxWidth),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 8,
-                        ),
-                        decoration: BoxDecoration(
-                          color: color,
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Expanded(
-                              child: Text(
-                                label,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            width: 8,
+                            height: 8,
+                            decoration: BoxDecoration(
+                              color: color,
+                              shape: BoxShape.circle,
                             ),
-                            const SizedBox(width: 8),
-                            Text(
-                              '$count',
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                          ],
+                          ),
+                          Text(
+                            '$count',
+                            style: const TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Container(
+                        height: 6,
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          color: AppColors.border.withValues(alpha: 0.45),
+                          borderRadius: BorderRadius.circular(99),
                         ),
-                      );
-                    },
+                        alignment: Alignment.centerLeft,
+                        child: FractionallySizedBox(
+                          widthFactor: ratio,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              color: color,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 );
               }),

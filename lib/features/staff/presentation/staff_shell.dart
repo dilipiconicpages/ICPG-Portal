@@ -11,6 +11,7 @@ import '../../admin/data/admin_repository.dart';
 import '../../auth/presentation/auth_provider.dart';
 import '../../auth/presentation/profile_screen.dart';
 import '../../notifications/presentation/notifications_screen.dart';
+import '../../staff/domain/staff_models.dart';
 import 'staff_dashboard_screen.dart';
 import 'staff_projects_screen.dart';
 import 'staff_tasks_screen.dart';
@@ -843,7 +844,7 @@ class _StaffCreateTaskScreenState extends ConsumerState<StaffCreateTaskScreen> {
   bool _requiresReview = false;
   bool _saving = false;
   String? _error;
-  List<dynamic>? _adminProjects;
+  List<ProjectModel>? _adminProjects;
 
   @override
   void initState() {
@@ -891,11 +892,11 @@ class _StaffCreateTaskScreenState extends ConsumerState<StaffCreateTaskScreen> {
       builder: (pCtx) => Consumer(
         builder: (pCtx, modalRef, _) => StatefulBuilder(
           builder: (pCtx, setPickState) {
-            final projects = widget.isAdmin
-                ? (_adminProjects ?? const [])
+            final List<ProjectModel> projects = widget.isAdmin
+                ? (_adminProjects ?? const <ProjectModel>[])
                 : modalRef.watch(staffProjectsProvider).maybeWhen(
                       data: (p) => p,
-                      orElse: () => const [],
+                      orElse: () => const <ProjectModel>[],
                     );
             final q = searchCtrl.text.trim().toLowerCase();
             final filtered = q.isEmpty
@@ -964,11 +965,11 @@ class _StaffCreateTaskScreenState extends ConsumerState<StaffCreateTaskScreen> {
       ),
     );
     if (picked != null && mounted) {
-      final projects = widget.isAdmin
-          ? (_adminProjects ?? const [])
+      final List<ProjectModel> projects = widget.isAdmin
+          ? (_adminProjects ?? const <ProjectModel>[])
           : ref.read(staffProjectsProvider).maybeWhen(
                 data: (p) => p,
-                orElse: () => const [],
+                orElse: () => const <ProjectModel>[],
               );
       setState(() {
         if (picked == -1) {
@@ -995,9 +996,9 @@ class _StaffCreateTaskScreenState extends ConsumerState<StaffCreateTaskScreen> {
         builder: (mCtx, modalRef, _) => StatefulBuilder(
           builder: (mCtx, setPickState) {
             final asyncMembers = modalRef.watch(staffTaskDelegatesProvider);
-            final members = asyncMembers.maybeWhen(
+            final List<TeamMemberModel> members = asyncMembers.maybeWhen(
               data: (m) => m,
-              orElse: () => const [],
+              orElse: () => const <TeamMemberModel>[],
             );
             final q = searchCtrl.text.trim().toLowerCase();
             final filtered = q.isEmpty
@@ -1103,10 +1104,11 @@ class _StaffCreateTaskScreenState extends ConsumerState<StaffCreateTaskScreen> {
       ),
     );
     if (picked != null && mounted) {
-      final members = ref.read(staffTaskDelegatesProvider).maybeWhen(
-            data: (m) => m,
-            orElse: () => const [],
-          );
+      final List<TeamMemberModel> members =
+          ref.read(staffTaskDelegatesProvider).maybeWhen(
+                data: (m) => m,
+                orElse: () => const <TeamMemberModel>[],
+              );
       setState(() {
         if (picked == -1) {
           _assigneeId = null;

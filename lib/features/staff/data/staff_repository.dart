@@ -532,6 +532,9 @@ class StaffRepository {
   Future<void> resolveTicket(int id) =>
       _apiClient.post(ApiEndpoints.staffTicketResolve(id));
 
+  Future<void> deleteTicket(int id) =>
+      _apiClient.delete(ApiEndpoints.staffTicket(id));
+
   // Content Calendar (Marketing Staff)
   Future<List<ContentPostModel>> getContentPosts() async {
     final data = await _apiClient.get(ApiEndpoints.staffContent);

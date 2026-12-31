@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../core/network/api_response.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/widgets/common_widgets.dart';
 import '../data/staff_repository.dart';
@@ -15,6 +16,43 @@ final staffTicketDetailProvider =
     FutureProvider.family<TicketModel, int>((ref, id) {
   return ref.watch(staffRepositoryProvider).getTicket(id);
 });
+
+Future<bool> _confirmDeleteTicket(
+  BuildContext context,
+  WidgetRef ref,
+  int ticketId, [
+  String? subject,
+]) async {
+  final ok = await showConfirmDialog(
+    context,
+    title: 'Delete Ticket?',
+    message: subject != null && subject.trim().isNotEmpty
+        ? 'Are you sure you want to permanently delete the ticket "$subject"? This action cannot be undone and all replies on this ticket will be removed.'
+        : 'Are you sure you want to permanently delete this ticket? This action cannot be undone and all replies on this ticket will be removed.',
+    cancelLabel: 'Cancel',
+    confirmLabel: 'Yes, Delete',
+    destructive: true,
+  );
+  if (!ok) return false;
+  try {
+    await ref.read(staffRepositoryProvider).deleteTicket(ticketId);
+    ref.invalidate(staffTicketsProvider);
+    if (context.mounted) {
+      showAppSnackBar(context, 'Ticket deleted.');
+    }
+    return true;
+  } on ApiException catch (e) {
+    if (context.mounted) {
+      showAppSnackBar(context, e.detailedMessage, isError: true);
+    }
+    return false;
+  } catch (e) {
+    if (context.mounted) {
+      showAppSnackBar(context, e.toString(), isError: true);
+    }
+    return false;
+  }
+}
 
 class StaffTicketsListScreen extends ConsumerWidget {
   const StaffTicketsListScreen({super.key});
@@ -179,7 +217,22 @@ class StaffTicketsListScreen extends ConsumerWidget {
                       'Priority: ${t.priority}'
                       '${t.createdAt != null ? ' • ${formatDisplayDate(t.createdAt)}' : ''}',
                     ),
-                    trailing: StatusBadge(status: t.status),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        StatusBadge(status: t.status),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            size: 19,
+                            color: AppColors.danger,
+                          ),
+                          tooltip: 'Delete ticket',
+                          onPressed: () =>
+                              _confirmDeleteTicket(context, ref, t.id, t.subject),
+                        ),
+                      ],
+                    ),
                   ),
                 );
               },
@@ -382,7 +435,25 @@ class _StaffTicketDetailScreenState
     final asyncTicket = ref.watch(staffTicketDetailProvider(widget.ticketId));
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Ticket Detail')),
+      appBar: AppBar(
+        title: const Text('Ticket Detail'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+            tooltip: 'Delete ticket',
+            onPressed: () async {
+              final deleted = await _confirmDeleteTicket(
+                context,
+                ref,
+                widget.ticketId,
+              );
+              if (deleted && context.mounted) {
+                Navigator.of(context).pop();
+              }
+            },
+          ),
+        ],
+      ),
       body: asyncTicket.when(
         loading: () => const LoadingView(),
         error: (e, _) => ErrorStateView(

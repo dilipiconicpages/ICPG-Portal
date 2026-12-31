@@ -20,10 +20,11 @@ class AppUpdateService {
   static Future<({String version, String buildNumber})> _getAppInfo() async {
     try {
       final info = await PackageInfo.fromPlatform();
-      return (version: info.version, buildNumber: info.buildNumber);
-    } catch (_) {
-      return (version: '1.0.0', buildNumber: '1');
-    }
+      if (info.version.trim().isNotEmpty) {
+        return (version: info.version, buildNumber: info.buildNumber);
+      }
+    } catch (_) {}
+    return (version: '1.0.3', buildNumber: '4');
   }
 
   static Future<String> getCurrentVersionLabel() async {
@@ -83,9 +84,20 @@ class AppUpdateService {
       if (!context.mounted) return;
 
       if (!hasUpdate || apkUrl.isEmpty) {
-        showAppSnackBar(
-          context,
-          'You are on the latest version (v${info.version}).',
+        await showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Up to Date'),
+            content: Text(
+              'You are already on the latest version (v${info.version}).',
+            ),
+            actions: [
+              FilledButton(
+                onPressed: () => Navigator.of(ctx).pop(),
+                child: const Text('OK'),
+              ),
+            ],
+          ),
         );
         return;
       }
@@ -165,12 +177,22 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     });
 
     try {
-      final dir = await getTemporaryDirectory();
+      final dir =
+          (await getExternalStorageDirectory()) ??
+          await getApplicationDocumentsDirectory();
       final savePath = '${dir.path}/icpg_portal_update.apk';
       final file = File(savePath);
       if (await file.exists()) await file.delete();
 
-      await Dio().download(
+      final dlDio = Dio(
+        BaseOptions(
+          connectTimeout: const Duration(seconds: 20),
+          receiveTimeout: const Duration(minutes: 5),
+          followRedirects: true,
+          maxRedirects: 5,
+        ),
+      );
+      await dlDio.download(
         widget.apkUrl,
         savePath,
         onReceiveProgress: (received, total) {
@@ -180,19 +202,31 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         },
       );
 
+      if (!await file.exists() || await file.length() == 0) {
+        throw Exception('Downloaded APK file is missing or empty.');
+      }
+
       if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
       Navigator.of(context).pop();
 
       final result = await OpenFilex.open(
         savePath,
         type: 'application/vnd.android.package-archive',
       );
-      if (result.type != ResultType.done && mounted) {
-        showAppSnackBar(
-          context,
-          'Installer error: ${result.message}',
-          isError: true,
-        );
+      if (result.type != ResultType.done) {
+        final uri = Uri.tryParse(widget.apkUrl);
+        if (uri != null) {
+          await launchUrl(uri, mode: LaunchMode.externalApplication);
+        } else {
+          messenger.showSnackBar(
+            SnackBar(
+              content: Text('Installer error: ${result.message}'),
+              backgroundColor: AppColors.danger,
+              behavior: SnackBarBehavior.floating,
+            ),
+          );
+        }
       }
     } catch (e) {
       if (mounted) {

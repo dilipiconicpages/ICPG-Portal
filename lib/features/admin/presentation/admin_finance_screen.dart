@@ -1497,61 +1497,110 @@ class AdminInvoiceDetailScreen extends ConsumerWidget {
                       value: formatDisplayDate(inv.dueDate),
                     ),
                     const SizedBox(height: 14),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: [
-                        FilledButton.icon(
-                          style: FilledButton.styleFrom(
-                            minimumSize: const Size(0, 42),
-                          ),
-                          onPressed: () async {
-                            await ref
-                                .read(adminRepositoryProvider)
-                                .sendInvoice(invoiceId);
-                            ref.invalidate(
-                              adminInvoiceDetailProvider(invoiceId),
-                            );
-                            ref.invalidate(adminInvoicesProvider);
-                            if (context.mounted) {
-                              showAppSnackBar(context, 'Invoice sent.');
-                            }
-                          },
-                          icon: const Icon(Icons.send, size: 18),
-                          label: const Text('Send'),
-                        ),
-                        OutlinedButton.icon(
-                          onPressed: () =>
-                              _recordPayment(context, ref, inv.dueAmount),
-                          icon: const Icon(Icons.payments_outlined, size: 18),
-                          label: const Text('Record Payment'),
-                        ),
-                        OutlinedButton.icon(
-                          style: OutlinedButton.styleFrom(
-                            foregroundColor: AppColors.danger,
-                          ),
-                          onPressed: () async {
-                            final ok = await showConfirmDialog(
-                              context,
-                              title: 'Cancel Invoice',
-                              message: 'Cancel ${inv.invoiceNumber}?',
-                              confirmLabel: 'Cancel Invoice',
-                              destructive: true,
-                            );
-                            if (!ok) return;
-                            await ref
-                                .read(adminRepositoryProvider)
-                                .cancelInvoice(invoiceId);
-                            ref.invalidate(
-                              adminInvoiceDetailProvider(invoiceId),
-                            );
-                            ref.invalidate(adminInvoicesProvider);
-                          },
-                          icon: const Icon(Icons.cancel_outlined, size: 18),
-                          label: const Text('Cancel'),
-                        ),
-                      ],
-                    ),
+                    if (inv.status.toLowerCase() != 'cancelled')
+                      Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: [
+                          if (inv.status.toLowerCase() != 'paid')
+                            FilledButton.icon(
+                              style: FilledButton.styleFrom(
+                                minimumSize: const Size(0, 42),
+                              ),
+                              onPressed: () async {
+                                try {
+                                  await ref
+                                      .read(adminRepositoryProvider)
+                                      .sendInvoice(invoiceId);
+                                  ref.invalidate(
+                                    adminInvoiceDetailProvider(invoiceId),
+                                  );
+                                  ref.invalidate(adminInvoicesProvider);
+                                  if (context.mounted) {
+                                    showAppSnackBar(context, 'Invoice sent.');
+                                  }
+                                } on ApiException catch (e) {
+                                  if (context.mounted) {
+                                    showAppSnackBar(
+                                      context,
+                                      e.detailedMessage,
+                                      isError: true,
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    showAppSnackBar(
+                                      context,
+                                      e.toString(),
+                                      isError: true,
+                                    );
+                                  }
+                                }
+                              },
+                              icon: const Icon(Icons.send, size: 18),
+                              label: const Text('Send'),
+                            ),
+                          if (inv.dueAmount > 0 &&
+                              inv.status.toLowerCase() != 'paid')
+                            OutlinedButton.icon(
+                              onPressed: () =>
+                                  _recordPayment(context, ref, inv.dueAmount),
+                              icon:
+                                  const Icon(Icons.payments_outlined, size: 18),
+                              label: const Text('Record Payment'),
+                            ),
+                          if (inv.status.toLowerCase() != 'paid')
+                            OutlinedButton.icon(
+                              style: OutlinedButton.styleFrom(
+                                foregroundColor: AppColors.danger,
+                              ),
+                              onPressed: () async {
+                                final ok = await showConfirmDialog(
+                                  context,
+                                  title: 'Cancel Invoice',
+                                  message: 'Cancel ${inv.invoiceNumber}?',
+                                  cancelLabel: 'Back',
+                                  confirmLabel: 'Yes, Cancel',
+                                  destructive: true,
+                                );
+                                if (!ok) return;
+                                try {
+                                  await ref
+                                      .read(adminRepositoryProvider)
+                                      .cancelInvoice(invoiceId);
+                                  ref.invalidate(
+                                    adminInvoiceDetailProvider(invoiceId),
+                                  );
+                                  ref.invalidate(adminInvoicesProvider);
+                                  if (context.mounted) {
+                                    showAppSnackBar(
+                                      context,
+                                      'Invoice cancelled.',
+                                    );
+                                  }
+                                } on ApiException catch (e) {
+                                  if (context.mounted) {
+                                    showAppSnackBar(
+                                      context,
+                                      e.detailedMessage,
+                                      isError: true,
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (context.mounted) {
+                                    showAppSnackBar(
+                                      context,
+                                      e.toString(),
+                                      isError: true,
+                                    );
+                                  }
+                                }
+                              },
+                              icon: const Icon(Icons.cancel_outlined, size: 18),
+                              label: const Text('Cancel'),
+                            ),
+                        ],
+                      ),
                   ],
                 ),
               ),
